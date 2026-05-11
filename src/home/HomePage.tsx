@@ -81,7 +81,7 @@ const ProjectTile = ({ project }: IProjectTileProps) => {
       }}
     >
       {project.thumbnail ? null : "Open Movie"}
-      <Typography className="absolute left-0 bottom-0 text-white px-4 py-2 bg-slate-800/25">
+      <Typography className="absolute left-0 bottom-0 text-white px-4 py-2 bg-slate-800/50">
         {project.title}
       </Typography>
     </Button>
