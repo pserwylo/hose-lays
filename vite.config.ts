@@ -13,51 +13,9 @@ export default defineConfig({
       devOptions: {
         enabled: true,
       },
-      manifest: {
-        description:
-          "Simple stop motion movie maker. No accounts, no ads, all saved to only your device.",
-        name: "Animation time",
-        screenshots: [
-          {
-            src: "screenshots/get-started.png",
-            sizes: "631x565",
-            type: "image/png",
-            form_factor: "wide",
-          },
-          {
-            src: "screenshots/scenes.png",
-            sizes: "631x565",
-            type: "image/png",
-            form_factor: "narrow",
-          },
-        ],
-        icons: [
-          {
-            src: "pwa-64x64.png",
-            sizes: "64x64",
-            type: "image/png",
-          },
-          {
-            src: "pwa-192x192.png",
-            sizes: "192x192",
-            type: "image/png",
-          },
-          {
-            src: "pwa-512x512.png",
-            sizes: "512x512",
-            type: "image/png",
-          },
-          {
-            src: "maskable-icon-512x512.png",
-            sizes: "512x512",
-            type: "image/png",
-            purpose: "maskable",
-          },
-        ],
-      },
     }),
   ],
-  base: "/onion/",
+  base: "/hoses/",
   build: {
     // Was getting a whole bunch of "Module level directives cause errors when bundled, "use client" in ... was ignored.
     // Made the build very noisy.
