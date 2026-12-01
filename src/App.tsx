@@ -2,7 +2,7 @@ import "./App.css";
 import {useState, useCallback, useRef, useMemo} from 'react';
 import {ReactFlow, addEdge, useReactFlow, OnNodesChange, OnEdgesChange, OnConnect} from '@xyflow/react';
 import '@xyflow/react/style.css';
-import {FormControlLabel, Paper, Switch} from '@mui/material';
+import {FormControlLabel, Switch} from '@mui/material';
 import {edgeTypes, nodeTypes} from "./graph/components";
 import {addAppliance, addHose} from "./graph/operations.ts";
 import type {Graph, GraphUpdate} from "./graph/operations.ts";
@@ -101,6 +101,7 @@ export default function App() {
           onConnect={onConnect}
           // onNodeDrag={(_, node) => syncDraggedNode(node, true)}
           // onNodeDragStop={(_, node) => syncDraggedNode(node, false)}
+          forceColorMode="light"
           fitView
         />
         </SelectionContext.Provider>
@@ -112,7 +113,7 @@ export default function App() {
           onUpdateEdgeType={updateEdgeType}
           onDeselect={deselectAll}
         />
-        <Paper elevation={3} sx={{position: 'absolute', top: 12, left: 12, zIndex: 10, px: 1}}>
+        <div style={{position: 'absolute', top: 12, left: 12, zIndex: 10}}>
           <FormControlLabel
             control={
               <Switch
@@ -123,7 +124,7 @@ export default function App() {
             }
             label="Show readings"
           />
-        </Paper>
+        </div>
       </ReadingsContext.Provider>
     </div>
   );
