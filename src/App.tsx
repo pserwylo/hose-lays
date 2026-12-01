@@ -1,6 +1,6 @@
 import "./App.css";
 import {useState, useCallback, useRef, useMemo} from 'react';
-import {ReactFlow, addEdge, useReactFlow, OnNodesChange, OnEdgesChange, OnConnect} from '@xyflow/react';
+import {Background, BackgroundVariant, ReactFlow, addEdge, useReactFlow, OnNodesChange, OnEdgesChange, OnConnect} from '@xyflow/react';
 import '@xyflow/react/style.css';
 import {edgeTypes, nodeTypes} from "./graph/components";
 import {addAppliance, addHose} from "./graph/operations.ts";
@@ -143,7 +143,15 @@ export default function App() {
           // onNodeDragStop={(_, node) => syncDraggedNode(node, false)}
           forceColorMode="light"
           fitView
-        />
+        >
+          <Background
+            variant={BackgroundVariant.Dots}
+            gap={20}
+            size={1}
+            color="#d5d9e0"
+            bgColor="#f6f7f9"
+          />
+        </ReactFlow>
         </SelectionContext.Provider>
         <div className="top-toolbar">
           <HistoryControls
