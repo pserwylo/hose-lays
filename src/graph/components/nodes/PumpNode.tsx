@@ -1,7 +1,10 @@
-import {Position} from "@xyflow/react";
+import {NodeProps, Position} from "@xyflow/react";
 import NodeHandles from "./NodeHandles.tsx";
+import NodeStatusTooltip from "./NodeStatusTooltip.tsx";
+import type {PumpData} from "../../model.ts";
 
-const PumpNode = () => {
+const PumpNode = ({id, data}: NodeProps) => {
+  const {on, outletPressureKPa} = data as PumpData;
   return (
     <div className="pump-node">
       Pump
@@ -9,6 +12,13 @@ const PumpNode = () => {
         type="pump"
         inlets={[1, 2, 3, 4].map((n) => ({ position: Position.Top, style: { left: `${n * 20}%` } }))}
         outlets={[1, 2, 3, 4].map((n) => ({ position: Position.Bottom, style: { left: `${n * 20}%` } }))}
+      />
+      <NodeStatusTooltip
+        nodeId={id}
+        authored={[
+          {label: 'Pump', value: on ? 'On' : 'Off'},
+          {label: 'Outlet', value: `${outletPressureKPa} kPa`},
+        ]}
       />
     </div>
   );

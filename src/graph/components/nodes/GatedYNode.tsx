@@ -1,7 +1,11 @@
-import {Position} from "@xyflow/react";
+import {NodeProps, Position} from "@xyflow/react";
 import NodeHandles from "./NodeHandles.tsx";
+import NodeStatusTooltip from "./NodeStatusTooltip.tsx";
+import {nodePorts} from "./ports.ts";
+import type {GatedYData} from "../../model.ts";
 
-const GatedYNode = () => {
+const GatedYNode = ({id, data}: NodeProps) => {
+  const gates = (data as GatedYData).gates ?? {};
   return (
     <div className="gated-y-node">
       <img src="/hoses/gated-y.png" style={{ width: '40px' }} />
@@ -12,6 +16,13 @@ const GatedYNode = () => {
           { position: Position.Bottom, style: { left: '5px', bottom: '10px' } },
           { position: Position.Bottom, style: { left: '35px', bottom: '10px' } },
         ]}
+      />
+      <NodeStatusTooltip
+        nodeId={id}
+        authored={nodePorts.gatedY.outlets.map((port) => ({
+          label: `Port ${String(port).replace('outlet-', '')}`,
+          value: (gates[String(port)] ?? true) ? 'Open' : 'Closed',
+        }))}
       />
     </div>
   );

@@ -1,10 +1,13 @@
 import "./App.css";
-import {useState, useCallback, useRef} from 'react';
+import {useState, useCallback, useRef, useMemo} from 'react';
 import {ReactFlow, addEdge, useReactFlow, OnNodesChange, OnEdgesChange, OnConnect} from '@xyflow/react';
 import '@xyflow/react/style.css';
+import {FormControlLabel, Paper, Switch} from '@mui/material';
 import {edgeTypes, nodeTypes} from "./graph/components";
 import {addAppliance, addHose} from "./graph/operations.ts";
 import type {Graph, GraphUpdate} from "./graph/operations.ts";
+import {ReadingsContext, type Readings} from "./graph/readings.ts";
+import {SelectionContext} from "./graph/selection.ts";
 import emptyExample from "./graph/examples/emptyExample.tsx";
 import AddMenu from "./components/AddMenu.tsx";
 import InfoPanel from "./components/InfoPanel.tsx";
@@ -16,8 +19,13 @@ type AddOperation = (graph: Graph, type: string, index: number) => GraphUpdate |
 
 export default function App() {
   const [graph, setGraph] = useState<Graph>({ nodes: initialNodes, edges: initialEdges });
+  const [showDerived, setShowDerived] = useState(false);
   const nextNodeId = useRef(0);
   const { setCenter, getViewport } = useReactFlow();
+
+  // Solver output lands here once it exists; empty until then.
+  const readings = useMemo<Readings>(() => ({}), []);
+  const readingsValue = useMemo(() => ({showDerived, readings}), [showDerived, readings]);
 
   // const { syncDraggedNode } = useHoseForceLayout(graph.nodes, graph.edges, setGraph, true);
 
@@ -69,31 +77,54 @@ export default function App() {
     }));
   }, []);
 
+  const selectNode = useCallback((id: string) => {
+    setGraph((snapshot) => ({
+      nodes: snapshot.nodes.map((node) => ({...node, selected: node.id === id})),
+      edges: snapshot.edges.map((edge) => (edge.selected ? {...edge, selected: false} : edge)),
+    }));
+  }, []);
+
   const selectedNode = graph.nodes.find((node) => node.selected);
   const selectedEdge = graph.edges.find((edge) => edge.selected);
 
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
-      <ReactFlow
-        nodes={graph.nodes}
-        edges={graph.edges}
-        nodeTypes={nodeTypes}
-        edgeTypes={edgeTypes}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        onConnect={onConnect}
-        // onNodeDrag={(_, node) => syncDraggedNode(node, true)}
-        // onNodeDragStop={(_, node) => syncDraggedNode(node, false)}
-        fitView
-      />
-      <AddMenu onAddNode={handleAddNode} onAddHose={handleAddHose} />
-      <InfoPanel
-        node={selectedNode}
-        edge={selectedEdge}
-        onUpdateNodeData={updateNodeData}
-        onUpdateEdgeType={updateEdgeType}
-        onDeselect={deselectAll}
-      />
+      <ReadingsContext.Provider value={readingsValue}>
+        <SelectionContext.Provider value={selectNode}>
+          <ReactFlow
+          nodes={graph.nodes}
+          edges={graph.edges}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onConnect={onConnect}
+          // onNodeDrag={(_, node) => syncDraggedNode(node, true)}
+          // onNodeDragStop={(_, node) => syncDraggedNode(node, false)}
+          fitView
+        />
+        </SelectionContext.Provider>
+        <AddMenu onAddNode={handleAddNode} onAddHose={handleAddHose} />
+        <InfoPanel
+          node={selectedNode}
+          edge={selectedEdge}
+          onUpdateNodeData={updateNodeData}
+          onUpdateEdgeType={updateEdgeType}
+          onDeselect={deselectAll}
+        />
+        <Paper elevation={3} sx={{position: 'absolute', top: 12, left: 12, zIndex: 10, px: 1}}>
+          <FormControlLabel
+            control={
+              <Switch
+                size="small"
+                checked={showDerived}
+                onChange={(_, value) => setShowDerived(value)}
+              />
+            }
+            label="Show readings"
+          />
+        </Paper>
+      </ReadingsContext.Provider>
     </div>
   );
 }

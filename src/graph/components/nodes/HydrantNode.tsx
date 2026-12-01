@@ -1,7 +1,10 @@
-import {Position} from "@xyflow/react";
+import {NodeProps, Position} from "@xyflow/react";
 import NodeHandles from "./NodeHandles.tsx";
+import NodeStatusTooltip from "./NodeStatusTooltip.tsx";
+import type {HydrantData} from "../../model.ts";
 
-const HydrantNode = () => {
+const HydrantNode = ({id, data}: NodeProps) => {
+  const {on, staticPressureKPa} = data as HydrantData;
   return (
     <div className="hydrant-node">
       <img src="/hoses/standpipe.png" style={{ width: '50px' }} />
@@ -10,6 +13,13 @@ const HydrantNode = () => {
         outlets={[
           { position: Position.Left, style: { top: '10px' } },
           { position: Position.Right, style: { top: '10px' } },
+        ]}
+      />
+      <NodeStatusTooltip
+        nodeId={id}
+        authored={[
+          {label: 'Supply', value: on ? 'On' : 'Off'},
+          {label: 'Static', value: `${staticPressureKPa} kPa`},
         ]}
       />
     </div>
