@@ -1,12 +1,13 @@
 import {Edge, Node} from "@xyflow/react";
+import {defaultNodeData} from "../model.ts";
 
 const basicExample = {
   nodes: [
-    { id: 'hydrant', type: 'hydrant', position: { x: 0, y: 0 }, data: {} },
-    { id: 'pump', type: 'pump', position: { x: 20, y: 100 }, data: {} },
-    { id: '64-64', type: 'coupling', position: { x: 40, y: 200 }, data: {} },
-    { id: 'gated-y', type: 'gatedY', position: { x: 60, y: 300 }, data: {} },
-    { id: 'branch', type: 'branch', position: { x: 80, y: 400 }, data: {} },
+    { id: 'hydrant', type: 'hydrant', position: { x: 0, y: 0 }, data: defaultNodeData('hydrant') },
+    { id: 'pump', type: 'pump', position: { x: 20, y: 100 }, data: {...defaultNodeData('pump'), on: true} },
+    { id: '64-64', type: 'coupling', position: { x: 40, y: 200 }, data: defaultNodeData('coupling') },
+    { id: 'gated-y', type: 'gatedY', position: { x: 60, y: 300 }, data: defaultNodeData('gatedY') },
+    { id: 'branch', type: 'branch', position: { x: 80, y: 400 }, data: {...defaultNodeData('branch'), open: true} },
   ] as Node[],
   edges: [
     { id: 'hydrant-pump', type: 'hose64', source: 'hydrant', target: 'pump' },
