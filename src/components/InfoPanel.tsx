@@ -16,7 +16,7 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import {nodePorts} from '../graph/components/nodes/ports.ts';
-import {BRANCH_MAX_FLOW_LPM, PUMP_MAX_PRESSURE_KPA} from '../graph/constants.ts';
+import {BRANCH_FLOWS, HYDRANT_SUPPLIES, PUMP_MAX_PRESSURE_KPA} from '../graph/constants.ts';
 import {useReadings} from '../graph/readings.ts';
 import type {BranchData, GatedYData, HydrantData, PumpData} from '../graph/model.ts';
 
@@ -151,6 +151,24 @@ export default function InfoPanel({
               control={<Switch checked={data.on} onChange={(_, value) => update({on: value})} />}
               label="Hydrant on"
             />
+            <Stack spacing={1}>
+              <Typography variant="body2">Static pressure</Typography>
+              <ToggleButtonGroup
+                exclusive
+                fullWidth
+                size="small"
+                value={data.staticPressureKPa}
+                onChange={(_, pressure: number | null) => {
+                  if (pressure !== null) update({staticPressureKPa: pressure});
+                }}
+              >
+                {HYDRANT_SUPPLIES.map((supply) => (
+                  <ToggleButton key={supply.label} value={supply.pressureKPa}>
+                    {supply.label}
+                  </ToggleButton>
+                ))}
+              </ToggleButtonGroup>
+            </Stack>
             <Readings id={selectionId ?? ''} />
           </Stack>
         );
@@ -187,16 +205,24 @@ export default function InfoPanel({
               control={<Switch checked={data.open} onChange={(_, value) => update({open: value})} />}
               label="Branch open"
             />
-            <SliderRow
-              label="Flow rate"
-              value={data.flowLpm}
-              min={0}
-              max={BRANCH_MAX_FLOW_LPM}
-              step={25}
-              unit="L/min"
-              disabled={!data.open}
-              onChange={(value) => update({flowLpm: value})}
-            />
+            <Stack spacing={1}>
+              <Typography variant="body2">Flow rate</Typography>
+              <ToggleButtonGroup
+                exclusive
+                fullWidth
+                size="small"
+                value={data.flowLpm}
+                onChange={(_, flow: number | null) => {
+                  if (flow !== null) update({flowLpm: flow});
+                }}
+              >
+                {BRANCH_FLOWS.map((flow) => (
+                  <ToggleButton key={flow.label} value={flow.flowLpm}>
+                    {flow.label}
+                  </ToggleButton>
+                ))}
+              </ToggleButtonGroup>
+            </Stack>
             <Readings id={selectionId ?? ''} />
           </Stack>
         );

@@ -57,7 +57,7 @@ describe("addAppliance", () => {
     const result = addAppliance(layFirstHose(), "branch", 2);
 
     expect(result?.graph.nodes[1].type).toBe("branch");
-    expect(result?.graph.nodes[1].data).toEqual({open: false, flowLpm: 200});
+    expect(result?.graph.nodes[1].data).toEqual({open: false, flowLpm: 230});
     expect(result?.graph.edges[0].targetHandle).toBeNull();
   });
 
