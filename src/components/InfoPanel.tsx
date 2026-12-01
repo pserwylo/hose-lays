@@ -17,7 +17,6 @@ import CloseIcon from '@mui/icons-material/Close';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import {nodePorts} from '../graph/components/nodes/ports.ts';
 import {BRANCH_FLOWS, HYDRANT_SUPPLIES, PUMP_MAX_PRESSURE_KPA} from '../graph/constants.ts';
-import {useReadings} from '../graph/readings.ts';
 import type {BranchData, GatedYData, HydrantData, PumpData} from '../graph/model.ts';
 
 const nodeLabels: Record<string, string> = {
@@ -40,37 +39,6 @@ const hoseSizes = [
   {type: 'hose38', label: '38'},
   {type: 'hose25', label: '25'},
 ];
-
-// Solver readings for the selected node or hose, from the shared context.
-const Readings = ({id}: {id: string}) => {
-  const {readings} = useReadings();
-  const rows = readings[id] ?? [];
-  return (
-    <Stack spacing={0.5}>
-      <Typography variant="overline" color="text.secondary">
-        Readings
-      </Typography>
-      {rows.length === 0 ? (
-        <Typography variant="body2" color="text.secondary">
-          —
-        </Typography>
-      ) : (
-        rows.map((row, index) => (
-          <Stack
-            key={`${row.label}-${index}`}
-            direction="row"
-            sx={{justifyContent: 'space-between'}}
-          >
-            <Typography variant="body2" color="text.secondary">
-              {row.label}
-            </Typography>
-            <Typography variant="body2">{row.value}</Typography>
-          </Stack>
-        ))
-      )}
-    </Stack>
-  );
-};
 
 const SliderRow = ({
   label,
@@ -169,7 +137,6 @@ export default function InfoPanel({
                 ))}
               </ToggleButtonGroup>
             </Stack>
-            <Readings id={selectionId ?? ''} />
           </Stack>
         );
         break;
@@ -183,7 +150,7 @@ export default function InfoPanel({
               label="Pump on"
             />
             <SliderRow
-              label="Outlet pressure"
+              label="Throttle"
               value={data.outletPressureKPa}
               min={0}
               max={PUMP_MAX_PRESSURE_KPA}
@@ -192,7 +159,6 @@ export default function InfoPanel({
               disabled={!data.on}
               onChange={(value) => update({outletPressureKPa: value})}
             />
-            <Readings id={selectionId ?? ''} />
           </Stack>
         );
         break;
@@ -223,7 +189,6 @@ export default function InfoPanel({
                 ))}
               </ToggleButtonGroup>
             </Stack>
-            <Readings id={selectionId ?? ''} />
           </Stack>
         );
         break;
@@ -246,7 +211,6 @@ export default function InfoPanel({
                 />
               ))}
             </Stack>
-            <Readings id={selectionId ?? ''} />
           </Stack>
         );
         break;
@@ -279,7 +243,6 @@ export default function InfoPanel({
             ))}
           </ToggleButtonGroup>
         </Stack>
-        <Readings id={selectionId ?? ''} />
       </Stack>
     );
   }
