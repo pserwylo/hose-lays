@@ -7,7 +7,7 @@ const PumpNode = ({id, data}: NodeProps) => {
   const {on, outletPressureKPa} = data as PumpData;
   return (
     <div className="pump-node">
-      Pump
+      <img src="/hoses/pumper.png" style={{ width: '120px' }} />
       <NodeHandles
         type="pump"
         inlets={[1, 2, 3, 4].map((n) => ({ position: Position.Top, style: { left: `${n * 20}%` } }))}
