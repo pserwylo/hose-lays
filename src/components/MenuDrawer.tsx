@@ -6,14 +6,11 @@ import {
   DialogContent,
   DialogTitle,
   Drawer,
-  FormControlLabel,
   IconButton,
-  ListItem,
   ListItemButton,
   ListItemIcon,
   ListItemText,
   Stack,
-  Switch,
 } from '@mui/material';
 import MenuIcon from '@mui/icons-material/Menu';
 import NoteAddIcon from '@mui/icons-material/NoteAdd';
@@ -21,16 +18,9 @@ import NoteAddIcon from '@mui/icons-material/NoteAdd';
 type MenuDrawerProps = {
   onNewHoseLay: () => void;
   canNewHoseLay: boolean;
-  showReadings: boolean;
-  onShowReadingsChange: (value: boolean) => void;
 };
 
-export default function MenuDrawer({
-  onNewHoseLay,
-  canNewHoseLay,
-  showReadings,
-  onShowReadingsChange,
-}: MenuDrawerProps) {
+export default function MenuDrawer({ onNewHoseLay, canNewHoseLay }: MenuDrawerProps) {
   const [open, setOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -57,18 +47,6 @@ export default function MenuDrawer({
             </ListItemIcon>
             <ListItemText primary="New hose lay" />
           </ListItemButton>
-          <ListItem disableGutters>
-            <FormControlLabel
-              sx={{ml: 1}}
-              control={
-                <Switch
-                  checked={showReadings}
-                  onChange={(_, value) => onShowReadingsChange(value)}
-                />
-              }
-              label="Show readings"
-            />
-          </ListItem>
         </Stack>
       </Drawer>
       <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)}>

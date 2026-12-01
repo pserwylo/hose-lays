@@ -8,14 +8,15 @@ type NodeStatusTooltipProps = {
   authored: Reading[];
 };
 
-// Read-only status anchored to the right of a node. Authored state is always
-// shown; solver-derived readings appear when the global toggle is on. Tapping
-// it selects the node (the edit surface for these values).
+// Read-only status anchored to the right of a node, hidden entirely when
+// tooltips are off. Authored state is always shown; solver-derived readings are
+// added when the derived toggle is on. Tapping it selects the node (the edit
+// surface for these values).
 const NodeStatusTooltip = ({nodeId, authored}: NodeStatusTooltipProps) => {
-  const {showDerived, readings} = useReadings();
+  const {showTooltips, showDerived, readings} = useReadings();
   const selectNode = useSelectNode();
   const rows = showDerived ? [...authored, ...(readings[nodeId] ?? [])] : authored;
-  if (rows.length === 0) return null;
+  if (!showTooltips || rows.length === 0) return null;
 
   return (
     <NodeToolbar isVisible position={Position.Right} offset={8}>

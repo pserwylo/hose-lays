@@ -15,6 +15,7 @@ import AddMenu from "./components/AddMenu.tsx";
 import HistoryControls from "./components/HistoryControls.tsx";
 import DeleteButton from "./components/DeleteButton.tsx";
 import ZoomControls from "./components/ZoomControls.tsx";
+import ViewToggles from "./components/ViewToggles.tsx";
 import MenuDrawer from "./components/MenuDrawer.tsx";
 import InfoPanel from "./components/InfoPanel.tsx";
 // import { useHoseForceLayout } from "./graph/springLayout.tsx";
@@ -25,6 +26,7 @@ type AddOperation = (graph: Graph, type: string, index: number) => GraphUpdate |
 
 export default function App() {
   const [history, setHistory] = useState(() => createHistory({ nodes: initialNodes, edges: initialEdges }));
+  const [showTooltips, setShowTooltips] = useState(true);
   const [showDerived, setShowDerived] = useState(false);
   const nextNodeId = useRef(0);
   const { setCenter, getViewport } = useReactFlow();
@@ -57,7 +59,7 @@ export default function App() {
 
   const solution = useMemo(() => solve(graph), [graph]);
   const readings = useMemo<Readings>(() => toReadings(graph, solution), [graph, solution]);
-  const readingsValue = useMemo(() => ({showDerived, readings}), [showDerived, readings]);
+  const readingsValue = useMemo(() => ({showTooltips, showDerived, readings}), [showTooltips, showDerived, readings]);
 
   // Flow drives the hose animation and the inlet/outlet pressures drive its
   // gradient, so pass the solved values to the edge components without writing
@@ -185,10 +187,14 @@ export default function App() {
         <MenuDrawer
           onNewHoseLay={newHoseLay}
           canNewHoseLay={graph.nodes.length > 0 || graph.edges.length > 0}
-          showReadings={showDerived}
-          onShowReadingsChange={setShowDerived}
         />
         <div className={selectedNode || selectedEdge ? 'zoom-controls zoom-controls--raised' : 'zoom-controls'}>
+          <ViewToggles
+            showTooltips={showTooltips}
+            onToggleTooltips={setShowTooltips}
+            showDerived={showDerived}
+            onToggleDerived={setShowDerived}
+          />
           <ZoomControls />
         </div>
         <InfoPanel

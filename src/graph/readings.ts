@@ -11,11 +11,15 @@ export type Reading = {
 export type Readings = Record<string, Reading[]>;
 
 export type ReadingsContextValue = {
+  // Whether status tooltips are drawn on nodes at all.
+  showTooltips: boolean;
+  // Whether solver-derived values (pressures, flow) are included.
   showDerived: boolean;
   readings: Readings;
 };
 
 export const ReadingsContext = createContext<ReadingsContextValue>({
+  showTooltips: true,
   showDerived: false,
   readings: {},
 });
