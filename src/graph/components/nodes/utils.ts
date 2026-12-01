@@ -1,4 +1,4 @@
-import {Edge, Node} from '@xyflow/react';
+import type {Edge, Node} from '@xyflow/react';
 
 export const isFixed = (node: Node) => {
   if (node.type === 'hydrant' || node.type === 'pump') {

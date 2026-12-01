@@ -3,70 +3,48 @@ import {useState, useCallback, useRef} from 'react';
 import {ReactFlow, addEdge, useReactFlow, OnNodesChange, OnEdgesChange, OnConnect} from '@xyflow/react';
 import '@xyflow/react/style.css';
 import {edgeTypes, nodeTypes} from "./graph/components";
-import {getFreeOutlet} from "./graph/components/nodes/utils.ts";
-import basicExample from "./graph/examples/emptyExample.tsx";
+import {addAppliance, addHose} from "./graph/operations.ts";
+import type {Graph} from "./graph/operations.ts";
+import emptyExample from "./graph/examples/emptyExample.tsx";
 import AddMenu from "./components/AddMenu.tsx";
 // import { useHoseForceLayout } from "./graph/springLayout.tsx";
 
-const { nodes: initialNodes, edges: initialEdges } = basicExample;
+const { nodes: initialNodes, edges: initialEdges } = emptyExample;
 
 export default function App() {
-  const [nodes, setNodes] = useState(initialNodes);
-  const [edges, setEdges] = useState(initialEdges);
+  const [graph, setGraph] = useState<Graph>({ nodes: initialNodes, edges: initialEdges });
   const nextNodeId = useRef(0);
   const { setCenter, getViewport } = useReactFlow();
 
-  // const { syncDraggedNode } = useHoseForceLayout(nodes, edges, setNodes, true);
+  // const { syncDraggedNode } = useHoseForceLayout(graph.nodes, graph.edges, setGraph, true);
 
-  const onNodesChange = useCallback<OnNodesChange>((changes) => setNodes((nodesSnapshot) => changes.applyTo(nodesSnapshot)), []);
-  const onEdgesChange = useCallback<OnEdgesChange>((changes) => setEdges((edgesSnapshot) => changes.applyTo(edgesSnapshot)), []);
-  const onConnect = useCallback<OnConnect>((params) => setEdges((edgesSnapshot) => addEdge(params, edgesSnapshot)), []);
-
-  const addNode = useCallback((type: string) => {
-    const index = nextNodeId.current++;
-    setNodes((nodesSnapshot) => [
-      ...nodesSnapshot.map((node) => (node.selected ? { ...node, selected: false } : node)),
-      { id: `${type}-${index}`, type, position: { x: index * 40, y: index * 40 }, data: {}, selected: true },
-    ]);
+  const onNodesChange = useCallback<OnNodesChange>((changes) => {
+    setGraph((snapshot) => ({ ...snapshot, nodes: changes.applyTo(snapshot.nodes) }));
+  }, []);
+  const onEdgesChange = useCallback<OnEdgesChange>((changes) => {
+    setGraph((snapshot) => ({ ...snapshot, edges: changes.applyTo(snapshot.edges) }));
+  }, []);
+  const onConnect = useCallback<OnConnect>((params) => {
+    setGraph((snapshot) => ({ ...snapshot, edges: addEdge(params, snapshot.edges) }));
   }, []);
 
-  const addHose = useCallback((type: string) => {
-    const anchor = nodes.find((node) => node.selected);
-    if (!anchor) return;
-
-    const sourceHandle = getFreeOutlet(anchor, edges);
-    if (sourceHandle === undefined) return;
-
+  const handleAddNode = useCallback((type: string) => {
     const index = nextNodeId.current++;
-    const openEndId = `openEnd-${index}`;
-    const position = {
-      x: anchor.position.x + ((index % 3) - 1) * 20,
-      y: anchor.position.y + 120,
-    };
+    setGraph((snapshot) => addAppliance(snapshot, type, index));
+  }, []);
 
-    setNodes((nodesSnapshot) => [
-      ...nodesSnapshot.map((node) => (node.selected ? { ...node, selected: false } : node)),
-      { id: openEndId, type: 'openEnd', position, data: {} },
-    ]);
-    setEdges((edgesSnapshot) => [
-      ...edgesSnapshot.map((edge) => (edge.selected ? { ...edge, selected: false } : edge)),
-      {
-        id: `${type}-${index}`,
-        type,
-        source: anchor.id,
-        sourceHandle,
-        target: openEndId,
-        targetHandle: null,
-        data: { lengthMeters: 30 },
-        selected: true,
-      },
-    ]);
+  const handleAddHose = useCallback((type: string) => {
+    const index = nextNodeId.current;
+    const { graph: nextGraph, focus } = addHose(graph, type, index);
+    if (!focus) return;
 
-    setCenter(position.x, position.y, { zoom: getViewport().zoom, duration: 300 });
-  }, [nodes, edges, setCenter, getViewport]);
+    nextNodeId.current++;
+    setGraph(nextGraph);
+    setCenter(focus.x, focus.y, { zoom: getViewport().zoom, duration: 300 });
+  }, [graph, setCenter, getViewport]);
 
-  const selectedNode = nodes.find((node) => node.selected);
-  const selectedEdge = edges.find((edge) => edge.selected);
+  const selectedNode = graph.nodes.find((node) => node.selected);
+  const selectedEdge = graph.edges.find((edge) => edge.selected);
   const selectionLabel = selectedNode
     ? `node ${selectedNode.type} (${selectedNode.id})`
     : selectedEdge
@@ -76,8 +54,8 @@ export default function App() {
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
       <ReactFlow
-        nodes={nodes}
-        edges={edges}
+        nodes={graph.nodes}
+        edges={graph.edges}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         onNodesChange={onNodesChange}
@@ -87,7 +65,7 @@ export default function App() {
         // onNodeDragStop={(_, node) => syncDraggedNode(node, false)}
         fitView
       />
-      <AddMenu onAddNode={addNode} onAddHose={addHose} />
+      <AddMenu onAddNode={handleAddNode} onAddHose={handleAddHose} />
       <div className="selection-overlay">selected: {selectionLabel}</div>
     </div>
   );

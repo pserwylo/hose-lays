@@ -1,6 +1,7 @@
 import {Edge, Node} from "@xyflow/react";
 import {useCallback, useEffect, useRef} from "react";
 import {isFixed} from "./components/nodes/utils.ts";
+import {HOSE_LENGTH_METERS, PIXELS_PER_METER} from "./constants.ts";
 import * as d3 from "d3";
 
 type NodeDTO = {
@@ -18,8 +19,6 @@ type LinkDTO = {
   target: NodeDTO | undefined,
   lengthMeters: number,
 };
-
-const PIXELS_PER_METER = 4; // 30m hose = 120px
 
 // 1. Custom Tether Force: Allows slack (< 30m), prevents stretching (> 30m)
 const forceHoseTether = (links: any[], iterations = 3) => {
@@ -105,7 +104,7 @@ export function useHoseForceLayout(
         id: e.id,
         source: nodeById.get(e.source),
         target: nodeById.get(e.target),
-        lengthMeters: (e.data?.lengthMeters as number) ?? 30,
+        lengthMeters: (e.data?.lengthMeters as number) ?? HOSE_LENGTH_METERS,
       }))
       .filter((l) => l.source && l.target);
 
