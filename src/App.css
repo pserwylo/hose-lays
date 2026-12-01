@@ -53,6 +53,13 @@ path.hose-flow-25 {
     gap: 8px;
 }
 
+.menu-button {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 10;
+}
+
 .add-nodes {
     display: flex;
     align-items: center;

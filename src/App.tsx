@@ -2,7 +2,6 @@ import "./App.css";
 import {useState, useCallback, useRef, useMemo} from 'react';
 import {ReactFlow, addEdge, useReactFlow, OnNodesChange, OnEdgesChange, OnConnect} from '@xyflow/react';
 import '@xyflow/react/style.css';
-import {FormControlLabel, Switch} from '@mui/material';
 import {edgeTypes, nodeTypes} from "./graph/components";
 import {addAppliance, addHose} from "./graph/operations.ts";
 import type {Graph, GraphUpdate} from "./graph/operations.ts";
@@ -11,13 +10,14 @@ import {ReadingsContext, type Readings} from "./graph/readings.ts";
 import {SelectionContext} from "./graph/selection.ts";
 import {solve, toReadings} from "./graph/solver.ts";
 import {commit, createHistory, redo, undo} from "./graph/history.ts";
-import emptyExample from "./graph/examples/emptyExample.tsx";
+import basicExample from "./graph/examples/basicExample.tsx";
 import AddMenu from "./components/AddMenu.tsx";
 import HistoryControls from "./components/HistoryControls.tsx";
+import MenuDrawer from "./components/MenuDrawer.tsx";
 import InfoPanel from "./components/InfoPanel.tsx";
 // import { useHoseForceLayout } from "./graph/springLayout.tsx";
 
-const { nodes: initialNodes, edges: initialEdges } = emptyExample;
+const { nodes: initialNodes, edges: initialEdges } = basicExample;
 
 type AddOperation = (graph: Graph, type: string, index: number) => GraphUpdate | null;
 
@@ -37,6 +37,7 @@ export default function App() {
 
   const handleUndo = useCallback(() => setHistory(undo), []);
   const handleRedo = useCallback(() => setHistory(redo), []);
+  const newHoseLay = useCallback(() => updateGraph(() => ({ nodes: [], edges: [] }), true), [updateGraph]);
 
   const solution = useMemo(() => solve(graph), [graph]);
   const readings = useMemo<Readings>(() => toReadings(graph, solution), [graph, solution]);
@@ -153,6 +154,12 @@ export default function App() {
           />
           <AddMenu onAddNode={handleAddNode} onAddHose={handleAddHose} />
         </div>
+        <MenuDrawer
+          onNewHoseLay={newHoseLay}
+          canNewHoseLay={graph.nodes.length > 0 || graph.edges.length > 0}
+          showReadings={showDerived}
+          onShowReadingsChange={setShowDerived}
+        />
         <InfoPanel
           node={selectedNode}
           edge={selectedEdge}
@@ -160,18 +167,6 @@ export default function App() {
           onUpdateEdgeType={updateEdgeType}
           onDeselect={deselectAll}
         />
-        <div style={{position: 'absolute', top: 12, left: 12, zIndex: 10}}>
-          <FormControlLabel
-            control={
-              <Switch
-                size="small"
-                checked={showDerived}
-                onChange={(_, value) => setShowDerived(value)}
-              />
-            }
-            label="Show readings"
-          />
-        </div>
       </ReadingsContext.Provider>
     </div>
   );
