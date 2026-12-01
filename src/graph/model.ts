@@ -8,8 +8,10 @@ import {
 // solver (flow-first: open branches set flow, losses and pressures follow), so
 // they are deliberately not part of node data.
 
-// Static output pressure of the hydrant; weaker mains supply less.
+// Static output pressure of the hydrant; weaker mains supply less. `on` is the
+// supply valve.
 export type HydrantData = {
+  on: boolean;
   staticPressureKPa: number;
 };
 
@@ -25,16 +27,23 @@ export type BranchData = {
   flowLpm: number;
 };
 
+// One gate per outlet port, keyed by port id (see nodePorts.gatedY).
+export type GatedYData = {
+  gates: Record<string, boolean>;
+};
+
 // Fresh authored data for a node type. Types with no authored state (coupling,
-// openEnd, gatedY) get an empty object.
+// openEnd) get an empty object.
 export const defaultNodeData = (type: string): Record<string, unknown> => {
   switch (type) {
     case "hydrant":
-      return {staticPressureKPa: HYDRANT_STATIC_PRESSURE_KPA};
+      return {on: true, staticPressureKPa: HYDRANT_STATIC_PRESSURE_KPA};
     case "pump":
       return {on: false, outletPressureKPa: PUMP_DEFAULT_PRESSURE_KPA};
     case "branch":
       return {open: false, flowLpm: BRANCH_DEFAULT_FLOW_LPM};
+    case "gatedY":
+      return {gates: {"outlet-1": true, "outlet-2": true}};
     default:
       return {};
   }

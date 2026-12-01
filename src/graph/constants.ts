@@ -9,3 +9,4 @@ export const HYDRANT_STATIC_PRESSURE_KPA = 800;
 export const PUMP_MAX_PRESSURE_KPA = 1400;
 export const PUMP_DEFAULT_PRESSURE_KPA = 700;
 export const BRANCH_DEFAULT_FLOW_LPM = 200;
+export const BRANCH_MAX_FLOW_LPM = 500;

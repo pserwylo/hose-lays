@@ -23,7 +23,7 @@ describe("addAppliance", () => {
     const result = addAppliance(emptyGraph, "hydrant", 0);
 
     expect(result?.graph.nodes).toEqual([
-      {id: "hydrant-0", type: "hydrant", position: {x: 0, y: 0}, data: {staticPressureKPa: 800}, selected: true},
+      {id: "hydrant-0", type: "hydrant", position: {x: 0, y: 0}, data: {on: true, staticPressureKPa: 800}, selected: true},
     ]);
     expect(result?.graph.edges).toEqual([]);
   });

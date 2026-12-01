@@ -7,6 +7,7 @@ import {addAppliance, addHose} from "./graph/operations.ts";
 import type {Graph, GraphUpdate} from "./graph/operations.ts";
 import emptyExample from "./graph/examples/emptyExample.tsx";
 import AddMenu from "./components/AddMenu.tsx";
+import InfoPanel from "./components/InfoPanel.tsx";
 // import { useHoseForceLayout } from "./graph/springLayout.tsx";
 
 const { nodes: initialNodes, edges: initialEdges } = emptyExample;
@@ -45,13 +46,31 @@ export default function App() {
   const handleAddNode = useCallback((type: string) => applyAdd(addAppliance, type), [applyAdd]);
   const handleAddHose = useCallback((type: string) => applyAdd(addHose, type), [applyAdd]);
 
+  const updateNodeData = useCallback((id: string, patch: Record<string, unknown>) => {
+    setGraph((snapshot) => ({
+      ...snapshot,
+      nodes: snapshot.nodes.map((node) =>
+        node.id === id ? {...node, data: {...node.data, ...patch}} : node
+      ),
+    }));
+  }, []);
+
+  const updateEdgeType = useCallback((id: string, type: string) => {
+    setGraph((snapshot) => ({
+      ...snapshot,
+      edges: snapshot.edges.map((edge) => (edge.id === id ? {...edge, type} : edge)),
+    }));
+  }, []);
+
+  const deselectAll = useCallback(() => {
+    setGraph((snapshot) => ({
+      nodes: snapshot.nodes.map((node) => (node.selected ? {...node, selected: false} : node)),
+      edges: snapshot.edges.map((edge) => (edge.selected ? {...edge, selected: false} : edge)),
+    }));
+  }, []);
+
   const selectedNode = graph.nodes.find((node) => node.selected);
   const selectedEdge = graph.edges.find((edge) => edge.selected);
-  const selectionLabel = selectedNode
-    ? `node ${selectedNode.type} (${selectedNode.id})`
-    : selectedEdge
-      ? `edge ${selectedEdge.type ?? 'default'} (${selectedEdge.id})`
-      : 'none';
 
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
@@ -68,7 +87,13 @@ export default function App() {
         fitView
       />
       <AddMenu onAddNode={handleAddNode} onAddHose={handleAddHose} />
-      <div className="selection-overlay">selected: {selectionLabel}</div>
+      <InfoPanel
+        node={selectedNode}
+        edge={selectedEdge}
+        onUpdateNodeData={updateNodeData}
+        onUpdateEdgeType={updateEdgeType}
+        onDeselect={deselectAll}
+      />
     </div>
   );
 }

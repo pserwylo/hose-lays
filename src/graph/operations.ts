@@ -95,7 +95,7 @@ export const addAppliance = (graph: Graph, type: string, index: number): GraphUp
   };
   return {
     graph: {
-      nodes: [...cleared.nodes, {id: target, type, position, data: {}, selected: true}],
+      nodes: [...cleared.nodes, {id: target, type, position, data: defaultNodeData(type), selected: true}],
       edges: [
         ...cleared.edges,
         {
