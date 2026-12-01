@@ -4,12 +4,14 @@ import {ReactFlow, addEdge, useReactFlow, OnNodesChange, OnEdgesChange, OnConnec
 import '@xyflow/react/style.css';
 import {edgeTypes, nodeTypes} from "./graph/components";
 import {addAppliance, addHose} from "./graph/operations.ts";
-import type {Graph} from "./graph/operations.ts";
+import type {Graph, GraphUpdate} from "./graph/operations.ts";
 import emptyExample from "./graph/examples/emptyExample.tsx";
 import AddMenu from "./components/AddMenu.tsx";
 // import { useHoseForceLayout } from "./graph/springLayout.tsx";
 
 const { nodes: initialNodes, edges: initialEdges } = emptyExample;
+
+type AddOperation = (graph: Graph, type: string, index: number) => GraphUpdate | null;
 
 export default function App() {
   const [graph, setGraph] = useState<Graph>({ nodes: initialNodes, edges: initialEdges });
@@ -28,20 +30,20 @@ export default function App() {
     setGraph((snapshot) => ({ ...snapshot, edges: addEdge(params, snapshot.edges) }));
   }, []);
 
-  const handleAddNode = useCallback((type: string) => {
-    const index = nextNodeId.current++;
-    setGraph((snapshot) => addAppliance(snapshot, type, index));
-  }, []);
-
-  const handleAddHose = useCallback((type: string) => {
+  const applyAdd = useCallback((operation: AddOperation, type: string) => {
     const index = nextNodeId.current;
-    const { graph: nextGraph, focus } = addHose(graph, type, index);
-    if (!focus) return;
+    const result = operation(graph, type, index);
+    if (!result) return;
 
     nextNodeId.current++;
-    setGraph(nextGraph);
-    setCenter(focus.x, focus.y, { zoom: getViewport().zoom, duration: 300 });
+    setGraph(result.graph);
+    if (result.focus) {
+      setCenter(result.focus.x, result.focus.y, { zoom: getViewport().zoom, duration: 300 });
+    }
   }, [graph, setCenter, getViewport]);
+
+  const handleAddNode = useCallback((type: string) => applyAdd(addAppliance, type), [applyAdd]);
+  const handleAddHose = useCallback((type: string) => applyAdd(addHose, type), [applyAdd]);
 
   const selectedNode = graph.nodes.find((node) => node.selected);
   const selectedEdge = graph.edges.find((edge) => edge.selected);

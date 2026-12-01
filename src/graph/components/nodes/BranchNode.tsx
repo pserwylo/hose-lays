@@ -1,10 +1,11 @@
-import {Handle, Position} from "@xyflow/react";
+import {Position} from "@xyflow/react";
+import NodeHandles from "./NodeHandles.tsx";
 
 const BranchNode = () => {
   return (
     <div className="branch-node">
       Branch
-      <Handle type="target" position={Position.Top} />
+      <NodeHandles type="branch" inlets={[{ position: Position.Top }]} />
     </div>
   );
 }

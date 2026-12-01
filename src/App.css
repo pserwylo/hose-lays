@@ -2,7 +2,7 @@
     --selection-color: #1976d2;
 }
 
-.react-flow__edge-path.hose {
+.react-flow__edge.selected .react-flow__edge-path.hose {
     stroke: var(--selection-color);
 }
 

@@ -1,18 +1,15 @@
-import {Handle, Position} from "@xyflow/react";
+import {Position} from "@xyflow/react";
+import NodeHandles from "./NodeHandles.tsx";
 
 const PumpNode = () => {
   return (
     <div className="pump-node">
       Pump
-      <Handle id="inlet-1" type="target" position={Position.Top} style={{ left: '20%' }} />
-      <Handle id="inlet-2" type="target" position={Position.Top} style={{ left: '40%' }} />
-      <Handle id="inlet-3" type="target" position={Position.Top} style={{ left: '60%' }} />
-      <Handle id="inlet-4" type="target" position={Position.Top} style={{ left: '80%' }} />
-
-      <Handle id="outlet-1" type="source" position={Position.Bottom} style={{ left: '20%' }} />
-      <Handle id="outlet-2" type="source" position={Position.Bottom} style={{ left: '40%' }} />
-      <Handle id="outlet-3" type="source" position={Position.Bottom} style={{ left: '60%' }} />
-      <Handle id="outlet-4" type="source" position={Position.Bottom} style={{ left: '80%' }} />
+      <NodeHandles
+        type="pump"
+        inlets={[1, 2, 3, 4].map((n) => ({ position: Position.Top, style: { left: `${n * 20}%` } }))}
+        outlets={[1, 2, 3, 4].map((n) => ({ position: Position.Bottom, style: { left: `${n * 20}%` } }))}
+      />
     </div>
   );
 }

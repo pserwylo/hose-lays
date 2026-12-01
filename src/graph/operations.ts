@@ -1,5 +1,5 @@
 import type {Edge, Node} from "@xyflow/react";
-import {getFreeOutlet} from "./components/nodes/utils.ts";
+import {firstInlet, getFreeOutlet} from "./components/nodes/ports.ts";
 import {HOSE_LENGTH_METERS, PIXELS_PER_METER} from "./constants.ts";
 
 export type Graph = {
@@ -7,10 +7,9 @@ export type Graph = {
   edges: Edge[];
 };
 
-export type AddHoseResult = {
+export type GraphUpdate = {
   graph: Graph;
-  // Flow position of the new terminal, for panning the viewport. Null when the
-  // add was a no-op.
+  // Flow position of a newly placed terminal, for panning the viewport.
   focus: { x: number; y: number } | null;
 };
 
@@ -32,28 +31,52 @@ const resolveAnchor = ({nodes, edges}: Graph): Node | null => {
   return target?.type === 'openEnd' ? target : null;
 };
 
-// Appends an appliance at the legacy diagonal position and selects it.
-export const addAppliance = (graph: Graph, type: string, index: number): Graph => {
+// Bootstraps a hydrant on a blank canvas, or morphs the anchor's open end into
+// the requested appliance and points its inbound hose at a real inlet. Returns
+// null when the anchor cannot take the appliance.
+export const addAppliance = (graph: Graph, type: string, index: number): GraphUpdate | null => {
+  const anchor = resolveAnchor(graph);
+
+  if (!anchor) {
+    if (type !== 'hydrant') return null;
+
+    const cleared = clearSelection(graph);
+    return {
+      graph: {
+        ...cleared,
+        nodes: [
+          ...cleared.nodes,
+          {id: `${type}-${index}`, type, position: {x: index * 40, y: index * 40}, data: {}, selected: true},
+        ],
+      },
+      focus: null,
+    };
+  }
+
+  if (anchor.type !== 'openEnd') return null;
+  const inlet = firstInlet(type);
+  if (inlet === undefined) return null;
+
   const cleared = clearSelection(graph);
   return {
-    ...cleared,
-    nodes: [
-      ...cleared.nodes,
-      {id: `${type}-${index}`, type, position: {x: index * 40, y: index * 40}, data: {}, selected: true},
-    ],
+    graph: {
+      nodes: cleared.nodes.map((node) => (node.id === anchor.id ? {...node, type, selected: true} : node)),
+      edges: cleared.edges.map((edge) => (edge.target === anchor.id ? {...edge, targetHandle: inlet} : edge)),
+    },
+    focus: null,
   };
 };
 
 // Lays one length of hose from the selected anchor to a new open end, selecting
 // the hose so the run can be extended next. When the anchor is an open end it
 // becomes the coupling at the seam, with a fresh open end appended downstream.
-// No-op without an addable anchor.
-export const addHose = (graph: Graph, type: string, index: number): AddHoseResult => {
+// Returns null when the anchor cannot take a hose.
+export const addHose = (graph: Graph, type: string, index: number): GraphUpdate | null => {
   const anchor = resolveAnchor(graph);
-  if (!anchor) return {graph, focus: null};
+  if (!anchor) return null;
 
   const sourceHandle = anchor.type === 'openEnd' ? null : getFreeOutlet(anchor, graph.edges);
-  if (sourceHandle === undefined) return {graph, focus: null};
+  if (sourceHandle === undefined) return null;
 
   const cleared = clearSelection(graph);
   const target = `openEnd-${index}`;
