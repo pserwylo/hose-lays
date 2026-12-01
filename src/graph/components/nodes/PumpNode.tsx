@@ -17,7 +17,7 @@ const PumpNode = ({id, data}: NodeProps) => {
         nodeId={id}
         authored={[
           {label: 'Pump', value: on ? 'On' : 'Off'},
-          {label: 'Outlet', value: `${outletPressureKPa} kPa`},
+          {label: 'Throttle', value: `${outletPressureKPa} kPa`},
         ]}
       />
     </div>

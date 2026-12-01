@@ -6,6 +6,7 @@ import {FormControlLabel, Switch} from '@mui/material';
 import {edgeTypes, nodeTypes} from "./graph/components";
 import {addAppliance, addHose} from "./graph/operations.ts";
 import type {Graph, GraphUpdate} from "./graph/operations.ts";
+import {HOSE_LENGTH_METERS} from "./graph/constants.ts";
 import {ReadingsContext, type Readings} from "./graph/readings.ts";
 import {SelectionContext} from "./graph/selection.ts";
 import {solve, toReadings} from "./graph/solver.ts";
@@ -36,7 +37,13 @@ export default function App() {
     setGraph((snapshot) => ({ ...snapshot, edges: changes.applyTo(snapshot.edges) }));
   }, []);
   const onConnect = useCallback<OnConnect>((params) => {
-    setGraph((snapshot) => ({ ...snapshot, edges: addEdge(params, snapshot.edges) }));
+    setGraph((snapshot) => ({
+      ...snapshot,
+      edges: addEdge(
+        {...params, type: 'hose64', data: {lengthMeters: HOSE_LENGTH_METERS}},
+        snapshot.edges
+      ),
+    }));
   }, []);
 
   const applyAdd = useCallback((operation: AddOperation, type: string) => {
