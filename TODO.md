@@ -12,3 +12,6 @@
 + When nothing is selected, applicances can be added but hoses cannot.
   + When an appliance is selected but all outlets are connected, then nothing can really be added.
 + When dragging to connect things, select a proper hose type.
++ Gated y should default to closed until a hose is connected.
++ Pump should have controls to open each outlet.
++ Hydrant should be able to change flow from "Poor" (250Kpa) to "Good" (800Kpa)

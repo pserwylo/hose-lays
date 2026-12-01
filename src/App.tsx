@@ -8,6 +8,7 @@ import {addAppliance, addHose} from "./graph/operations.ts";
 import type {Graph, GraphUpdate} from "./graph/operations.ts";
 import {ReadingsContext, type Readings} from "./graph/readings.ts";
 import {SelectionContext} from "./graph/selection.ts";
+import {solve, toReadings} from "./graph/solver.ts";
 import emptyExample from "./graph/examples/emptyExample.tsx";
 import AddMenu from "./components/AddMenu.tsx";
 import InfoPanel from "./components/InfoPanel.tsx";
@@ -23,8 +24,7 @@ export default function App() {
   const nextNodeId = useRef(0);
   const { setCenter, getViewport } = useReactFlow();
 
-  // Solver output lands here once it exists; empty until then.
-  const readings = useMemo<Readings>(() => ({}), []);
+  const readings = useMemo<Readings>(() => toReadings(graph, solve(graph)), [graph]);
   const readingsValue = useMemo(() => ({showDerived, readings}), [showDerived, readings]);
 
   // const { syncDraggedNode } = useHoseForceLayout(graph.nodes, graph.edges, setGraph, true);
