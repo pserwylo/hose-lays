@@ -13,6 +13,8 @@ import {commit, createHistory, redo, undo} from "./graph/history.ts";
 import basicExample from "./graph/examples/basicExample.tsx";
 import AddMenu from "./components/AddMenu.tsx";
 import HistoryControls from "./components/HistoryControls.tsx";
+import DeleteButton from "./components/DeleteButton.tsx";
+import ZoomControls from "./components/ZoomControls.tsx";
 import MenuDrawer from "./components/MenuDrawer.tsx";
 import InfoPanel from "./components/InfoPanel.tsx";
 // import { useHoseForceLayout } from "./graph/springLayout.tsx";
@@ -38,6 +40,20 @@ export default function App() {
   const handleUndo = useCallback(() => setHistory(undo), []);
   const handleRedo = useCallback(() => setHistory(redo), []);
   const newHoseLay = useCallback(() => updateGraph(() => ({ nodes: [], edges: [] }), true), [updateGraph]);
+
+  // Drops every selected node and edge, plus any edge left dangling by a
+  // removed node, as one undoable edit.
+  const deleteSelection = useCallback(() => {
+    updateGraph((snapshot) => {
+      const removed = new Set(snapshot.nodes.filter((node) => node.selected).map((node) => node.id));
+      return {
+        nodes: snapshot.nodes.filter((node) => !node.selected),
+        edges: snapshot.edges.filter(
+          (edge) => !edge.selected && !removed.has(edge.source) && !removed.has(edge.target)
+        ),
+      };
+    }, true);
+  }, [updateGraph]);
 
   const solution = useMemo(() => solve(graph), [graph]);
   const readings = useMemo<Readings>(() => toReadings(graph, solution), [graph, solution]);
@@ -160,6 +176,10 @@ export default function App() {
             canUndo={history.past.length > 0}
             canRedo={history.future.length > 0}
           />
+          <DeleteButton
+            onDelete={deleteSelection}
+            canDelete={graph.nodes.some((node) => node.selected) || graph.edges.some((edge) => edge.selected)}
+          />
           <AddMenu onAddNode={handleAddNode} onAddHose={handleAddHose} />
         </div>
         <MenuDrawer
@@ -168,6 +188,9 @@ export default function App() {
           showReadings={showDerived}
           onShowReadingsChange={setShowDerived}
         />
+        <div className={selectedNode || selectedEdge ? 'zoom-controls zoom-controls--raised' : 'zoom-controls'}>
+          <ZoomControls />
+        </div>
         <InfoPanel
           node={selectedNode}
           edge={selectedEdge}

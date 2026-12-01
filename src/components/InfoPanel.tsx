@@ -262,7 +262,7 @@ export default function InfoPanel({
         overflow: 'hidden',
         pointerEvents: 'auto',
         ...(isDesktop
-          ? {left: 12, bottom: 12, width: 320, maxHeight: '70vh', borderRadius: 2}
+          ? {left: 64, bottom: 12, width: 320, maxHeight: '70vh', borderRadius: 2}
           : {
               left: 0,
               right: 0,
