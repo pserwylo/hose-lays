@@ -21,7 +21,7 @@ import type {BranchData, GatedYData, HydrantData, PumpData} from '../graph/model
 
 const nodeLabels: Record<string, string> = {
   hydrant: 'Hydrant',
-  pump: 'Pump',
+  pump: 'Pumper',
   gatedY: 'Gated Y',
   branch: 'Branch',
   coupling: 'Coupling',
@@ -279,9 +279,6 @@ export default function InfoPanel({
         <Stack sx={{flex: 1, minWidth: 0}}>
           <Typography variant="subtitle1" noWrap>
             {title}
-          </Typography>
-          <Typography variant="caption" color="text.secondary" noWrap>
-            {node?.id ?? edge?.id}
           </Typography>
         </Stack>
         {!isDesktop && (
