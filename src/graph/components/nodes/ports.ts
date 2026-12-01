@@ -36,6 +36,25 @@ export const getFreeOutlet = (node: Node, edges: Edge[]): PortId | undefined => 
   return ports.outlets.find((outlet) => !used.has(outlet));
 };
 
+// First unused target handle, `null` when the free handle has no id, or
+// `undefined` when the node has no free inlet to attach a hose to.
+export const getFreeInlet = (node: Node, edges: Edge[]): PortId | undefined => {
+  const ports = nodePorts[node.type ?? ''];
+  if (!ports) return undefined;
+
+  const used = new Set(
+    edges.filter((edge) => edge.target === node.id).map((edge) => edge.targetHandle ?? null)
+  );
+
+  return ports.inlets.find((inlet) => !used.has(inlet));
+};
+
+const applianceTypes = new Set(['hydrant', 'pump', 'gatedY', 'branch']);
+
+// A real appliance, as opposed to an `openEnd` placeholder or a derived
+// `coupling` seam.
+export const isAppliance = (node: Node): boolean => applianceTypes.has(node.type ?? '');
+
 // Inlet an inbound hose attaches to when this type replaces an open end.
 // `undefined` means the type has no inlet and cannot be morphed into.
 export const firstInlet = (type: string): PortId | undefined => nodePorts[type]?.inlets[0];

@@ -1,9 +1,9 @@
 import "./App.css";
 import {useState, useCallback, useRef} from 'react';
-import {ReactFlow, addEdge, useReactFlow, OnNodesChange, OnEdgesChange, OnConnect} from '@xyflow/react';
+import {ReactFlow, addEdge, useReactFlow, OnNodesChange, OnEdgesChange, OnConnect, NodeMouseHandler} from '@xyflow/react';
 import '@xyflow/react/style.css';
 import {edgeTypes, nodeTypes} from "./graph/components";
-import {addAppliance, addHose} from "./graph/operations.ts";
+import {addAppliance, addHose, connectAppliances} from "./graph/operations.ts";
 import type {Graph, GraphUpdate} from "./graph/operations.ts";
 import emptyExample from "./graph/examples/emptyExample.tsx";
 import AddMenu from "./components/AddMenu.tsx";
@@ -45,6 +45,17 @@ export default function App() {
   const handleAddNode = useCallback((type: string) => applyAdd(addAppliance, type), [applyAdd]);
   const handleAddHose = useCallback((type: string) => applyAdd(addHose, type), [applyAdd]);
 
+  // Tapping an appliance while another is selected wires them together with a
+  // 64mm hose. React Flow reports the tap before the selection change commits,
+  // so the captured graph still holds the anchor.
+  const onNodeClick = useCallback<NodeMouseHandler>((_, node) => {
+    const result = connectAppliances(graph, node.id, 'hose64', nextNodeId.current);
+    if (!result) return;
+
+    nextNodeId.current++;
+    setGraph(result.graph);
+  }, [graph]);
+
   const selectedNode = graph.nodes.find((node) => node.selected);
   const selectedEdge = graph.edges.find((edge) => edge.selected);
   const selectionLabel = selectedNode
@@ -63,6 +74,7 @@ export default function App() {
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
+        onNodeClick={onNodeClick}
         // onNodeDrag={(_, node) => syncDraggedNode(node, true)}
         // onNodeDragStop={(_, node) => syncDraggedNode(node, false)}
         fitView

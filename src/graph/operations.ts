@@ -1,5 +1,5 @@
 import type {Edge, Node} from "@xyflow/react";
-import {firstInlet, getFreeOutlet} from "./components/nodes/ports.ts";
+import {firstInlet, getFreeInlet, getFreeOutlet, isAppliance} from "./components/nodes/ports.ts";
 import {HOSE_LENGTH_METERS, PIXELS_PER_METER} from "./constants.ts";
 
 export type Graph = {
@@ -31,9 +31,10 @@ const resolveAnchor = ({nodes, edges}: Graph): Node | null => {
   return target?.type === 'openEnd' ? target : null;
 };
 
-// Bootstraps a hydrant on a blank canvas, or morphs the anchor's open end into
-// the requested appliance and points its inbound hose at a real inlet. Returns
-// null when the anchor cannot take the appliance.
+// Bootstraps a hydrant on a blank canvas, morphs the anchor's open end into the
+// requested appliance, or appends the appliance to a real appliance anchor and
+// connects it with a 64mm hose. Returns null when the anchor cannot take the
+// appliance.
 export const addAppliance = (graph: Graph, type: string, index: number): GraphUpdate | null => {
   const anchor = resolveAnchor(graph);
 
@@ -53,17 +54,53 @@ export const addAppliance = (graph: Graph, type: string, index: number): GraphUp
     };
   }
 
-  if (anchor.type !== 'openEnd') return null;
+  // Morph a dangling open end into the appliance; its inbound hose is already laid.
+  if (anchor.type === 'openEnd') {
+    const inlet = firstInlet(type);
+    if (inlet === undefined) return null;
+
+    const cleared = clearSelection(graph);
+    return {
+      graph: {
+        nodes: cleared.nodes.map((node) => (node.id === anchor.id ? {...node, type, selected: true} : node)),
+        edges: cleared.edges.map((edge) => (edge.target === anchor.id ? {...edge, targetHandle: inlet} : edge)),
+      },
+      focus: null,
+    };
+  }
+
+  // A real appliance anchor: drop the new appliance downstream and lay a 64mm
+  // hose from the anchor's first free outlet to the new appliance's inlet.
+  if (!isAppliance(anchor)) return null;
   const inlet = firstInlet(type);
   if (inlet === undefined) return null;
+  const sourceHandle = getFreeOutlet(anchor, graph.edges);
+  if (sourceHandle === undefined) return null;
 
   const cleared = clearSelection(graph);
+  const target = `${type}-${index}`;
+  const position = {
+    x: anchor.position.x + ((index % 3) - 1) * 20,
+    y: anchor.position.y + HOSE_LENGTH_METERS * PIXELS_PER_METER,
+  };
   return {
     graph: {
-      nodes: cleared.nodes.map((node) => (node.id === anchor.id ? {...node, type, selected: true} : node)),
-      edges: cleared.edges.map((edge) => (edge.target === anchor.id ? {...edge, targetHandle: inlet} : edge)),
+      nodes: [...cleared.nodes, {id: target, type, position, data: {}, selected: true}],
+      edges: [
+        ...cleared.edges,
+        {
+          id: `hose64-${index}`,
+          type: 'hose64',
+          source: anchor.id,
+          sourceHandle,
+          target,
+          targetHandle: inlet,
+          data: {lengthMeters: HOSE_LENGTH_METERS},
+          selected: false,
+        },
+      ],
     },
-    focus: null,
+    focus: position,
   };
 };
 
@@ -106,5 +143,43 @@ export const addHose = (graph: Graph, type: string, index: number): GraphUpdate 
       ],
     },
     focus: position,
+  };
+};
+
+// Implicitly connects two appliances: lays a hose from the selected anchor's
+// first free outlet to the first free inlet on the tapped appliance, selecting
+// the tapped appliance so further runs can be chained. Returns null when either
+// end cannot take a hose.
+export const connectAppliances = (graph: Graph, targetId: string, type: string, index: number): GraphUpdate | null => {
+  const anchor = resolveAnchor(graph);
+  if (!anchor || anchor.id === targetId || !isAppliance(anchor)) return null;
+
+  const target = graph.nodes.find((node) => node.id === targetId);
+  if (!target || !isAppliance(target)) return null;
+
+  const sourceHandle = getFreeOutlet(anchor, graph.edges);
+  if (sourceHandle === undefined) return null;
+  const targetHandle = getFreeInlet(target, graph.edges);
+  if (targetHandle === undefined) return null;
+
+  const cleared = clearSelection(graph);
+  return {
+    graph: {
+      nodes: cleared.nodes.map((node) => (node.id === target.id ? {...node, selected: true} : node)),
+      edges: [
+        ...cleared.edges,
+        {
+          id: `${type}-${index}`,
+          type,
+          source: anchor.id,
+          sourceHandle,
+          target: target.id,
+          targetHandle,
+          data: {lengthMeters: HOSE_LENGTH_METERS},
+          selected: false,
+        },
+      ],
+    },
+    focus: null,
   };
 };

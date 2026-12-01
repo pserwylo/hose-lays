@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {addAppliance, addHose} from "./operations.ts";
+import {addAppliance, addHose, connectAppliances} from "./operations.ts";
 import type {Graph} from "./operations.ts";
 
 const emptyGraph: Graph = {nodes: [], edges: []};
@@ -59,11 +59,66 @@ describe("addAppliance", () => {
     expect(result?.graph.edges[0].targetHandle).toBeNull();
   });
 
-  it("does nothing when the anchor is a real appliance", () => {
+  it("appends an appliance to a selected appliance and connects it with a 64mm hose", () => {
     const hydrant = addAppliance(emptyGraph, "hydrant", 0);
     if (!hydrant) throw new Error("expected a hydrant");
 
-    expect(addAppliance(hydrant.graph, "pump", 1)).toBeNull();
+    const result = addAppliance(hydrant.graph, "pump", 1);
+
+    expect(result?.graph.nodes.map((node) => [node.id, node.type])).toEqual([
+      ["hydrant-0", "hydrant"],
+      ["pump-1", "pump"],
+    ]);
+    expect(result?.graph.nodes[0].selected).toBe(false);
+    expect(result?.graph.nodes[1].selected).toBe(true);
+    expect(result?.graph.edges[0]).toMatchObject({
+      id: "hose64-1",
+      type: "hose64",
+      source: "hydrant-0",
+      sourceHandle: "outlet-1",
+      target: "pump-1",
+      targetHandle: "inlet-1",
+      data: {lengthMeters: 30},
+      selected: false,
+    });
+    expect(result?.focus).toEqual({x: 0, y: 120});
+  });
+
+  it("uses the next free outlet when appending to an appliance", () => {
+    const first = layFirstHose();
+    const withHydrantSelected = selectNode(first, "hydrant-0");
+
+    const result = addAppliance(withHydrantSelected, "pump", 2);
+
+    expect(result?.graph.edges[1]).toMatchObject({
+      source: "hydrant-0",
+      sourceHandle: "outlet-2",
+      target: "pump-2",
+      targetHandle: "inlet-1",
+    });
+  });
+
+  it("does nothing when the anchor appliance has no free outlet", () => {
+    const graph: Graph = {
+      nodes: [
+        {id: "gatedY-0", type: "gatedY", position: {x: 0, y: 0}, data: {}, selected: true},
+        {id: "openEnd-1", type: "openEnd", position: {x: -20, y: 120}, data: {}},
+        {id: "openEnd-2", type: "openEnd", position: {x: 20, y: 120}, data: {}},
+      ],
+      edges: [
+        {id: "hose64-1", type: "hose64", source: "gatedY-0", sourceHandle: "outlet-1", target: "openEnd-1", targetHandle: null},
+        {id: "hose64-2", type: "hose64", source: "gatedY-0", sourceHandle: "outlet-2", target: "openEnd-2", targetHandle: null},
+      ],
+    };
+
+    expect(addAppliance(graph, "pump", 3)).toBeNull();
+  });
+
+  it("does not append an appliance that has no inlet", () => {
+    const hydrant = addAppliance(emptyGraph, "hydrant", 0);
+    if (!hydrant) throw new Error("expected a hydrant");
+
+    expect(addAppliance(hydrant.graph, "hydrant", 1)).toBeNull();
   });
 
   it("does not morph an open end into a hydrant", () => {
@@ -154,5 +209,110 @@ describe("addHose", () => {
     };
 
     expect(addHose(graph, "hose64", 2)).toBeNull();
+  });
+});
+
+describe("connectAppliances", () => {
+  // hydrant-0 selected, pump-1 free and unselected.
+  const hydrantAndPump = (): Graph => ({
+    nodes: [
+      {id: "hydrant-0", type: "hydrant", position: {x: 0, y: 0}, data: {}, selected: true},
+      {id: "pump-1", type: "pump", position: {x: 0, y: 120}, data: {}},
+    ],
+    edges: [],
+  });
+
+  it("lays a hose from the selected appliance to the tapped appliance", () => {
+    const result = connectAppliances(hydrantAndPump(), "pump-1", "hose64", 2);
+
+    expect(result?.graph.edges).toEqual([
+      {
+        id: "hose64-2",
+        type: "hose64",
+        source: "hydrant-0",
+        sourceHandle: "outlet-1",
+        target: "pump-1",
+        targetHandle: "inlet-1",
+        data: {lengthMeters: 30},
+        selected: false,
+      },
+    ]);
+    expect(result?.focus).toBeNull();
+  });
+
+  it("selects the tapped appliance so runs can be chained", () => {
+    const result = connectAppliances(hydrantAndPump(), "pump-1", "hose64", 2);
+
+    expect(result?.graph.nodes.find((node) => node.id === "pump-1")?.selected).toBe(true);
+    expect(result?.graph.nodes.find((node) => node.id === "hydrant-0")?.selected).toBe(false);
+  });
+
+  it("uses the next free outlet and inlet", () => {
+    const graph: Graph = {
+      nodes: [
+        {id: "pump-0", type: "pump", position: {x: 0, y: 0}, data: {}, selected: true},
+        {id: "pump-1", type: "pump", position: {x: 0, y: 120}, data: {}},
+      ],
+      edges: [
+        {id: "hose64-1", type: "hose64", source: "pump-0", sourceHandle: "outlet-1", target: "x", targetHandle: null},
+        {id: "hose64-2", type: "hose64", source: "y", sourceHandle: null, target: "pump-1", targetHandle: "inlet-1"},
+      ],
+    };
+
+    const result = connectAppliances(graph, "pump-1", "hose64", 3);
+
+    expect(result?.graph.edges[2]).toMatchObject({
+      source: "pump-0",
+      sourceHandle: "outlet-2",
+      target: "pump-1",
+      targetHandle: "inlet-2",
+    });
+  });
+
+  it("does nothing without a selected anchor", () => {
+    const graph = hydrantAndPump();
+    graph.nodes = graph.nodes.map((node) => ({...node, selected: false}));
+
+    expect(connectAppliances(graph, "pump-1", "hose64", 2)).toBeNull();
+  });
+
+  it("does nothing when the tapped node is the anchor", () => {
+    expect(connectAppliances(hydrantAndPump(), "hydrant-0", "hose64", 2)).toBeNull();
+  });
+
+  it("does nothing when the tapped node is not an appliance", () => {
+    const graph: Graph = {
+      nodes: [
+        {id: "hydrant-0", type: "hydrant", position: {x: 0, y: 0}, data: {}, selected: true},
+        {id: "openEnd-1", type: "openEnd", position: {x: 0, y: 120}, data: {}},
+      ],
+      edges: [],
+    };
+
+    expect(connectAppliances(graph, "openEnd-1", "hose64", 2)).toBeNull();
+  });
+
+  it("does nothing when the anchor has no free outlet", () => {
+    const graph: Graph = {
+      nodes: [
+        {id: "branch-0", type: "branch", position: {x: 0, y: 0}, data: {}, selected: true},
+        {id: "pump-1", type: "pump", position: {x: 0, y: 120}, data: {}},
+      ],
+      edges: [],
+    };
+
+    expect(connectAppliances(graph, "pump-1", "hose64", 2)).toBeNull();
+  });
+
+  it("does nothing when the tapped appliance has no free inlet", () => {
+    const graph: Graph = {
+      nodes: [
+        {id: "pump-0", type: "pump", position: {x: 0, y: 0}, data: {}, selected: true},
+        {id: "hydrant-1", type: "hydrant", position: {x: 0, y: 120}, data: {}},
+      ],
+      edges: [],
+    };
+
+    expect(connectAppliances(graph, "hydrant-1", "hose64", 2)).toBeNull();
   });
 });
