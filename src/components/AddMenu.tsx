@@ -1,12 +1,13 @@
 import {useEffect, useRef, useState} from 'react';
 import {Button, IconButton, ListItemIcon, Menu, MenuItem, useMediaQuery} from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
+import {assetUrl} from '../assets.ts';
 
 const addableNodes = [
-  { type: 'hydrant', name: 'Hydrant', icon: <img className="add-node-icon" src="/hoses/standpipe.png" alt="" /> },
-  { type: 'pump', name: 'Pump', icon: <img className="add-node-icon" src="/hoses/pumper.png" alt="" /> },
-  { type: 'gatedY', name: 'Gated Y', icon: <img className="add-node-icon" src="/hoses/gated-y.png" alt="" /> },
-  { type: 'branch', name: 'Branch', icon: <img className="add-node-icon" src="/hoses/branch.png" alt="" /> },
+  { type: 'hydrant', name: 'Hydrant', icon: <img className="add-node-icon" src={assetUrl('standpipe.png')} alt="" /> },
+  { type: 'pump', name: 'Pump', icon: <img className="add-node-icon" src={assetUrl('pumper.png')} alt="" /> },
+  { type: 'gatedY', name: 'Gated Y', icon: <img className="add-node-icon" src={assetUrl('gated-y.png')} alt="" /> },
+  { type: 'branch', name: 'Branch', icon: <img className="add-node-icon" src={assetUrl('branch.png')} alt="" /> },
 ];
 
 const addableHoses = [
