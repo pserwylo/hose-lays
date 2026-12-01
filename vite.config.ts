@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [
     react(),
   ],
-  base: "/hoses/",
+  base: "/hose-lays/",
   build: {
     // Was getting a whole bunch of "Module level directives cause errors when bundled, "use client" in ... was ignored.
     // Made the build very noisy.
