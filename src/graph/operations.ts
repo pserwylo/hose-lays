@@ -1,6 +1,7 @@
 import type {Edge, Node} from "@xyflow/react";
-import {firstInlet, getFreeInlet, getFreeOutlet, isAppliance} from "./components/nodes/ports.ts";
-import {HOSE_LENGTH_METERS, PIXELS_PER_METER} from "./constants.ts";
+import {firstInlet, getFreeOutlet, isAppliance, nodePorts, type PortId} from "./components/nodes/ports.ts";
+import {HOSE_LENGTH_METERS, OUTLET_SPACING, PIXELS_PER_METER} from "./constants.ts";
+import {defaultNodeData} from "./model.ts";
 
 export type Graph = {
   nodes: Node[];
@@ -11,6 +12,15 @@ export type GraphUpdate = {
   graph: Graph;
   // Flow position of a newly placed terminal, for panning the viewport.
   focus: { x: number; y: number } | null;
+};
+
+// Horizontal offset for a hose leaving `outlet`, so parallel runs fan out
+// under the anchor instead of stacking on top of each other. The first outlet
+// sits directly beneath the node; later outlets step across in order.
+const outletOffset = (anchor: Node, outlet: PortId): number => {
+  const outlets = nodePorts[anchor.type ?? '']?.outlets ?? [];
+  const index = outlets.indexOf(outlet);
+  return index < 0 ? 0 : index * OUTLET_SPACING;
 };
 
 const clearSelection = ({nodes, edges}: Graph): Graph => ({
@@ -47,7 +57,7 @@ export const addAppliance = (graph: Graph, type: string, index: number): GraphUp
         ...cleared,
         nodes: [
           ...cleared.nodes,
-          {id: `${type}-${index}`, type, position: {x: index * 40, y: index * 40}, data: {}, selected: true},
+          {id: `${type}-${index}`, type, position: {x: index * 40, y: index * 40}, data: defaultNodeData(type), selected: true},
         ],
       },
       focus: null,
@@ -62,7 +72,7 @@ export const addAppliance = (graph: Graph, type: string, index: number): GraphUp
     const cleared = clearSelection(graph);
     return {
       graph: {
-        nodes: cleared.nodes.map((node) => (node.id === anchor.id ? {...node, type, selected: true} : node)),
+        nodes: cleared.nodes.map((node) => (node.id === anchor.id ? {...node, type, data: defaultNodeData(type), selected: true} : node)),
         edges: cleared.edges.map((edge) => (edge.target === anchor.id ? {...edge, targetHandle: inlet} : edge)),
       },
       focus: null,
@@ -80,7 +90,7 @@ export const addAppliance = (graph: Graph, type: string, index: number): GraphUp
   const cleared = clearSelection(graph);
   const target = `${type}-${index}`;
   const position = {
-    x: anchor.position.x + ((index % 3) - 1) * 20,
+    x: anchor.position.x + outletOffset(anchor, sourceHandle),
     y: anchor.position.y + HOSE_LENGTH_METERS * PIXELS_PER_METER,
   };
   return {
@@ -118,7 +128,7 @@ export const addHose = (graph: Graph, type: string, index: number): GraphUpdate 
   const cleared = clearSelection(graph);
   const target = `openEnd-${index}`;
   const position = {
-    x: anchor.position.x + ((index % 3) - 1) * 20,
+    x: anchor.position.x + outletOffset(anchor, sourceHandle),
     y: anchor.position.y + HOSE_LENGTH_METERS * PIXELS_PER_METER,
   };
   const nodes = anchor.type === 'openEnd'
@@ -127,7 +137,7 @@ export const addHose = (graph: Graph, type: string, index: number): GraphUpdate 
 
   return {
     graph: {
-      nodes: [...nodes, {id: target, type: 'openEnd', position, data: {}}],
+      nodes: [...nodes, {id: target, type: 'openEnd', position, data: defaultNodeData('openEnd')}],
       edges: [
         ...cleared.edges,
         {
@@ -143,43 +153,5 @@ export const addHose = (graph: Graph, type: string, index: number): GraphUpdate 
       ],
     },
     focus: position,
-  };
-};
-
-// Implicitly connects two appliances: lays a hose from the selected anchor's
-// first free outlet to the first free inlet on the tapped appliance, selecting
-// the tapped appliance so further runs can be chained. Returns null when either
-// end cannot take a hose.
-export const connectAppliances = (graph: Graph, targetId: string, type: string, index: number): GraphUpdate | null => {
-  const anchor = resolveAnchor(graph);
-  if (!anchor || anchor.id === targetId || !isAppliance(anchor)) return null;
-
-  const target = graph.nodes.find((node) => node.id === targetId);
-  if (!target || !isAppliance(target)) return null;
-
-  const sourceHandle = getFreeOutlet(anchor, graph.edges);
-  if (sourceHandle === undefined) return null;
-  const targetHandle = getFreeInlet(target, graph.edges);
-  if (targetHandle === undefined) return null;
-
-  const cleared = clearSelection(graph);
-  return {
-    graph: {
-      nodes: cleared.nodes.map((node) => (node.id === target.id ? {...node, selected: true} : node)),
-      edges: [
-        ...cleared.edges,
-        {
-          id: `${type}-${index}`,
-          type,
-          source: anchor.id,
-          sourceHandle,
-          target: target.id,
-          targetHandle,
-          data: {lengthMeters: HOSE_LENGTH_METERS},
-          selected: false,
-        },
-      ],
-    },
-    focus: null,
   };
 };

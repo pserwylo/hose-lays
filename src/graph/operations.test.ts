@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {addAppliance, addHose, connectAppliances} from "./operations.ts";
+import {addAppliance, addHose} from "./operations.ts";
 import type {Graph} from "./operations.ts";
 
 const emptyGraph: Graph = {nodes: [], edges: []};
@@ -23,7 +23,7 @@ describe("addAppliance", () => {
     const result = addAppliance(emptyGraph, "hydrant", 0);
 
     expect(result?.graph.nodes).toEqual([
-      {id: "hydrant-0", type: "hydrant", position: {x: 0, y: 0}, data: {}, selected: true},
+      {id: "hydrant-0", type: "hydrant", position: {x: 0, y: 0}, data: {staticPressureKPa: 800}, selected: true},
     ]);
     expect(result?.graph.edges).toEqual([]);
   });
@@ -49,6 +49,7 @@ describe("addAppliance", () => {
     const result = addAppliance(layFirstHose(), "pump", 2);
 
     expect(result?.graph.nodes[1].type).toBe("pump");
+    expect(result?.graph.nodes[1].data).toEqual({on: false, outletPressureKPa: 700});
     expect(result?.graph.edges[0].targetHandle).toBe("inlet-1");
   });
 
@@ -56,6 +57,7 @@ describe("addAppliance", () => {
     const result = addAppliance(layFirstHose(), "branch", 2);
 
     expect(result?.graph.nodes[1].type).toBe("branch");
+    expect(result?.graph.nodes[1].data).toEqual({open: false, flowLpm: 200});
     expect(result?.graph.edges[0].targetHandle).toBeNull();
   });
 
@@ -188,6 +190,21 @@ describe("addHose", () => {
     expect(result?.focus).toEqual(result?.graph.nodes[2].position);
   });
 
+  it("fans successive hoses out under a gated Y by outlet", () => {
+    const graph: Graph = {
+      nodes: [{id: "gatedY-0", type: "gatedY", position: {x: 0, y: 0}, data: {}, selected: true}],
+      edges: [],
+    };
+
+    const first = addHose(graph, "hose64", 1);
+    expect(first?.graph.nodes[1].position).toEqual({x: 0, y: 120});
+
+    const second = addHose(selectNode(first!.graph, "gatedY-0"), "hose64", 2);
+    const secondOpenEnd = second?.graph.nodes.find((node) => node.id === "openEnd-2");
+    expect(secondOpenEnd?.position).toEqual({x: 40, y: 120});
+    expect(second?.graph.edges.map((edge) => edge.sourceHandle)).toEqual(["outlet-1", "outlet-2"]);
+  });
+
   it("extends from a directly selected open end node", () => {
     const result = addHose(selectNode(layFirstHose(), "openEnd-1"), "hose38", 2);
 
@@ -209,110 +226,5 @@ describe("addHose", () => {
     };
 
     expect(addHose(graph, "hose64", 2)).toBeNull();
-  });
-});
-
-describe("connectAppliances", () => {
-  // hydrant-0 selected, pump-1 free and unselected.
-  const hydrantAndPump = (): Graph => ({
-    nodes: [
-      {id: "hydrant-0", type: "hydrant", position: {x: 0, y: 0}, data: {}, selected: true},
-      {id: "pump-1", type: "pump", position: {x: 0, y: 120}, data: {}},
-    ],
-    edges: [],
-  });
-
-  it("lays a hose from the selected appliance to the tapped appliance", () => {
-    const result = connectAppliances(hydrantAndPump(), "pump-1", "hose64", 2);
-
-    expect(result?.graph.edges).toEqual([
-      {
-        id: "hose64-2",
-        type: "hose64",
-        source: "hydrant-0",
-        sourceHandle: "outlet-1",
-        target: "pump-1",
-        targetHandle: "inlet-1",
-        data: {lengthMeters: 30},
-        selected: false,
-      },
-    ]);
-    expect(result?.focus).toBeNull();
-  });
-
-  it("selects the tapped appliance so runs can be chained", () => {
-    const result = connectAppliances(hydrantAndPump(), "pump-1", "hose64", 2);
-
-    expect(result?.graph.nodes.find((node) => node.id === "pump-1")?.selected).toBe(true);
-    expect(result?.graph.nodes.find((node) => node.id === "hydrant-0")?.selected).toBe(false);
-  });
-
-  it("uses the next free outlet and inlet", () => {
-    const graph: Graph = {
-      nodes: [
-        {id: "pump-0", type: "pump", position: {x: 0, y: 0}, data: {}, selected: true},
-        {id: "pump-1", type: "pump", position: {x: 0, y: 120}, data: {}},
-      ],
-      edges: [
-        {id: "hose64-1", type: "hose64", source: "pump-0", sourceHandle: "outlet-1", target: "x", targetHandle: null},
-        {id: "hose64-2", type: "hose64", source: "y", sourceHandle: null, target: "pump-1", targetHandle: "inlet-1"},
-      ],
-    };
-
-    const result = connectAppliances(graph, "pump-1", "hose64", 3);
-
-    expect(result?.graph.edges[2]).toMatchObject({
-      source: "pump-0",
-      sourceHandle: "outlet-2",
-      target: "pump-1",
-      targetHandle: "inlet-2",
-    });
-  });
-
-  it("does nothing without a selected anchor", () => {
-    const graph = hydrantAndPump();
-    graph.nodes = graph.nodes.map((node) => ({...node, selected: false}));
-
-    expect(connectAppliances(graph, "pump-1", "hose64", 2)).toBeNull();
-  });
-
-  it("does nothing when the tapped node is the anchor", () => {
-    expect(connectAppliances(hydrantAndPump(), "hydrant-0", "hose64", 2)).toBeNull();
-  });
-
-  it("does nothing when the tapped node is not an appliance", () => {
-    const graph: Graph = {
-      nodes: [
-        {id: "hydrant-0", type: "hydrant", position: {x: 0, y: 0}, data: {}, selected: true},
-        {id: "openEnd-1", type: "openEnd", position: {x: 0, y: 120}, data: {}},
-      ],
-      edges: [],
-    };
-
-    expect(connectAppliances(graph, "openEnd-1", "hose64", 2)).toBeNull();
-  });
-
-  it("does nothing when the anchor has no free outlet", () => {
-    const graph: Graph = {
-      nodes: [
-        {id: "branch-0", type: "branch", position: {x: 0, y: 0}, data: {}, selected: true},
-        {id: "pump-1", type: "pump", position: {x: 0, y: 120}, data: {}},
-      ],
-      edges: [],
-    };
-
-    expect(connectAppliances(graph, "pump-1", "hose64", 2)).toBeNull();
-  });
-
-  it("does nothing when the tapped appliance has no free inlet", () => {
-    const graph: Graph = {
-      nodes: [
-        {id: "pump-0", type: "pump", position: {x: 0, y: 0}, data: {}, selected: true},
-        {id: "hydrant-1", type: "hydrant", position: {x: 0, y: 120}, data: {}},
-      ],
-      edges: [],
-    };
-
-    expect(connectAppliances(graph, "hydrant-1", "hose64", 2)).toBeNull();
   });
 });
