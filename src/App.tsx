@@ -25,8 +25,19 @@ export default function App() {
   const nextNodeId = useRef(0);
   const { setCenter, getViewport } = useReactFlow();
 
-  const readings = useMemo<Readings>(() => toReadings(graph, solve(graph)), [graph]);
+  const solution = useMemo(() => solve(graph), [graph]);
+  const readings = useMemo<Readings>(() => toReadings(graph, solution), [graph, solution]);
   const readingsValue = useMemo(() => ({showDerived, readings}), [showDerived, readings]);
+
+  // Flow drives the hose animation, so pass the solved value to the edge
+  // components without writing it back into the authored graph.
+  const displayEdges = useMemo(
+    () => graph.edges.map((edge) => ({
+      ...edge,
+      data: {...edge.data, flowLpm: solution.edges[edge.id]?.flowLpm ?? 0},
+    })),
+    [graph.edges, solution]
+  );
 
   // const { syncDraggedNode } = useHoseForceLayout(graph.nodes, graph.edges, setGraph, true);
 
@@ -100,7 +111,7 @@ export default function App() {
         <SelectionContext.Provider value={selectNode}>
           <ReactFlow
           nodes={graph.nodes}
-          edges={graph.edges}
+          edges={displayEdges}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           onNodesChange={onNodesChange}
