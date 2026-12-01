@@ -10,8 +10,10 @@ import {HOSE_LENGTH_METERS} from "./graph/constants.ts";
 import {ReadingsContext, type Readings} from "./graph/readings.ts";
 import {SelectionContext} from "./graph/selection.ts";
 import {solve, toReadings} from "./graph/solver.ts";
+import {commit, createHistory, redo, undo} from "./graph/history.ts";
 import emptyExample from "./graph/examples/emptyExample.tsx";
 import AddMenu from "./components/AddMenu.tsx";
+import HistoryControls from "./components/HistoryControls.tsx";
 import InfoPanel from "./components/InfoPanel.tsx";
 // import { useHoseForceLayout } from "./graph/springLayout.tsx";
 
@@ -20,10 +22,21 @@ const { nodes: initialNodes, edges: initialEdges } = emptyExample;
 type AddOperation = (graph: Graph, type: string, index: number) => GraphUpdate | null;
 
 export default function App() {
-  const [graph, setGraph] = useState<Graph>({ nodes: initialNodes, edges: initialEdges });
+  const [history, setHistory] = useState(() => createHistory({ nodes: initialNodes, edges: initialEdges }));
   const [showDerived, setShowDerived] = useState(false);
   const nextNodeId = useRef(0);
   const { setCenter, getViewport } = useReactFlow();
+
+  const graph = history.present;
+
+  // Structural edits (nodes/edges added or removed) become undo steps; silent
+  // edits (dragging, selection) replace the present without touching history.
+  const updateGraph = useCallback((update: (snapshot: Graph) => Graph, structural = false) => {
+    setHistory((current) => commit(current, update(current.present), structural));
+  }, []);
+
+  const handleUndo = useCallback(() => setHistory(undo), []);
+  const handleRedo = useCallback(() => setHistory(redo), []);
 
   const solution = useMemo(() => solve(graph), [graph]);
   const readings = useMemo<Readings>(() => toReadings(graph, solution), [graph, solution]);
@@ -48,20 +61,22 @@ export default function App() {
   // const { syncDraggedNode } = useHoseForceLayout(graph.nodes, graph.edges, setGraph, true);
 
   const onNodesChange = useCallback<OnNodesChange>((changes) => {
-    setGraph((snapshot) => ({ ...snapshot, nodes: changes.applyTo(snapshot.nodes) }));
-  }, []);
+    const structural = changes.getByType('remove').length > 0 || changes.getNewElements().length > 0;
+    updateGraph((snapshot) => ({ ...snapshot, nodes: changes.applyTo(snapshot.nodes) }), structural);
+  }, [updateGraph]);
   const onEdgesChange = useCallback<OnEdgesChange>((changes) => {
-    setGraph((snapshot) => ({ ...snapshot, edges: changes.applyTo(snapshot.edges) }));
-  }, []);
+    const structural = changes.getByType('remove').length > 0 || changes.getNewElements().length > 0;
+    updateGraph((snapshot) => ({ ...snapshot, edges: changes.applyTo(snapshot.edges) }), structural);
+  }, [updateGraph]);
   const onConnect = useCallback<OnConnect>((params) => {
-    setGraph((snapshot) => ({
+    updateGraph((snapshot) => ({
       ...snapshot,
       edges: addEdge(
         {...params, type: 'hose64', data: {lengthMeters: HOSE_LENGTH_METERS}},
         snapshot.edges
       ),
-    }));
-  }, []);
+    }), true);
+  }, [updateGraph]);
 
   const applyAdd = useCallback((operation: AddOperation, type: string) => {
     const index = nextNodeId.current;
@@ -69,44 +84,44 @@ export default function App() {
     if (!result) return;
 
     nextNodeId.current++;
-    setGraph(result.graph);
+    updateGraph(() => result.graph, true);
     if (result.focus) {
       setCenter(result.focus.x, result.focus.y, { zoom: getViewport().zoom, duration: 300 });
     }
-  }, [graph, setCenter, getViewport]);
+  }, [graph, setCenter, getViewport, updateGraph]);
 
   const handleAddNode = useCallback((type: string) => applyAdd(addAppliance, type), [applyAdd]);
   const handleAddHose = useCallback((type: string) => applyAdd(addHose, type), [applyAdd]);
 
   const updateNodeData = useCallback((id: string, patch: Record<string, unknown>) => {
-    setGraph((snapshot) => ({
+    updateGraph((snapshot) => ({
       ...snapshot,
       nodes: snapshot.nodes.map((node) =>
         node.id === id ? {...node, data: {...node.data, ...patch}} : node
       ),
     }));
-  }, []);
+  }, [updateGraph]);
 
   const updateEdgeType = useCallback((id: string, type: string) => {
-    setGraph((snapshot) => ({
+    updateGraph((snapshot) => ({
       ...snapshot,
       edges: snapshot.edges.map((edge) => (edge.id === id ? {...edge, type} : edge)),
     }));
-  }, []);
+  }, [updateGraph]);
 
   const deselectAll = useCallback(() => {
-    setGraph((snapshot) => ({
+    updateGraph((snapshot) => ({
       nodes: snapshot.nodes.map((node) => (node.selected ? {...node, selected: false} : node)),
       edges: snapshot.edges.map((edge) => (edge.selected ? {...edge, selected: false} : edge)),
     }));
-  }, []);
+  }, [updateGraph]);
 
   const selectNode = useCallback((id: string) => {
-    setGraph((snapshot) => ({
+    updateGraph((snapshot) => ({
       nodes: snapshot.nodes.map((node) => ({...node, selected: node.id === id})),
       edges: snapshot.edges.map((edge) => (edge.selected ? {...edge, selected: false} : edge)),
     }));
-  }, []);
+  }, [updateGraph]);
 
   const selectedNode = graph.nodes.find((node) => node.selected);
   const selectedEdge = graph.edges.find((edge) => edge.selected);
@@ -129,7 +144,15 @@ export default function App() {
           fitView
         />
         </SelectionContext.Provider>
-        <AddMenu onAddNode={handleAddNode} onAddHose={handleAddHose} />
+        <div className="top-toolbar">
+          <HistoryControls
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            canUndo={history.past.length > 0}
+            canRedo={history.future.length > 0}
+          />
+          <AddMenu onAddNode={handleAddNode} onAddHose={handleAddHose} />
+        </div>
         <InfoPanel
           node={selectedNode}
           edge={selectedEdge}
