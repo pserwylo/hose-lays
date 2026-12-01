@@ -1,6 +1,7 @@
 import PumpNode from "./nodes/PumpNode.tsx";
 import CouplingNode from "./nodes/CouplingNode.tsx";
 import HydrantNode from "./nodes/HydrantNode.tsx";
+import OpenEndNode from "./nodes/OpenEndNode.tsx";
 import BranchNode from "./nodes/BranchNode.tsx";
 import GatedYNode from "./nodes/GatedYNode.tsx";
 import Hose64Edge from "./edges/Hose64Edge.tsx";
@@ -16,6 +17,7 @@ export const edgeTypes = {
 export const nodeTypes = {
   hydrant: HydrantNode,
   coupling: CouplingNode,
+  openEnd: OpenEndNode,
   gatedY: GatedYNode,
   pump: PumpNode,
   branch: BranchNode,
