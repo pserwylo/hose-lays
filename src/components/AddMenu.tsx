@@ -6,7 +6,7 @@ const addableNodes = [
   { type: 'hydrant', name: 'Hydrant', icon: <img className="add-node-icon" src="/hoses/standpipe.png" alt="" /> },
   { type: 'pump', name: 'Pump', icon: <img className="add-node-icon" src="/hoses/pumper.png" alt="" /> },
   { type: 'gatedY', name: 'Gated Y', icon: <img className="add-node-icon" src="/hoses/gated-y.png" alt="" /> },
-  { type: 'branch', name: 'Branch', icon: <span className="add-node-text">branch</span> },
+  { type: 'branch', name: 'Branch', icon: <img className="add-node-icon" src="/hoses/branch.png" alt="" /> },
 ];
 
 const addableHoses = [

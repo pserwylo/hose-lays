@@ -7,7 +7,7 @@ const BranchNode = ({id, data}: NodeProps) => {
   const {open, flowLpm} = data as BranchData;
   return (
     <div className="branch-node">
-      Branch
+      <img src="/hoses/branch.png" style={{ width: '50px' }} />
       <NodeHandles type="branch" inlets={[{ position: Position.Top }]} />
       <NodeStatusTooltip
         nodeId={id}
