@@ -216,15 +216,81 @@ describe("addHose", () => {
     expect(addHose(emptyGraph, "hose64", 0)).toBeNull();
   });
 
-  it("does nothing when the selected hose ends at a real appliance", () => {
+  it("extends the run when the selected hose ends at a real appliance", () => {
+    const graph: Graph = {
+      nodes: [
+        {id: "pump-0", type: "pump", position: {x: 0, y: 0}, data: {}},
+        {id: "branch-1", type: "branch", position: {x: 0, y: 120}, data: {}},
+      ],
+      edges: [
+        {
+          id: "hose64-1",
+          type: "hose64",
+          source: "pump-0",
+          sourceHandle: "outlet-1",
+          target: "branch-1",
+          targetHandle: null,
+          selected: true,
+        },
+      ],
+    };
+
+    const result = addHose(graph, "hose38", 2);
+
+    expect(result?.graph.nodes.map((node) => [node.id, node.type])).toEqual([
+      ["pump-0", "pump"],
+      ["branch-1", "branch"],
+      ["coupling-2", "coupling"],
+    ]);
+    // The appliance shifts one hose length downstream; the seam sits where it was.
+    expect(result?.graph.nodes[1].position).toEqual({x: 0, y: 240});
+    expect(result?.graph.nodes[2].position).toEqual({x: 0, y: 120});
+    // The selected hose now feeds the coupling, keeping its own diameter.
+    expect(result?.graph.edges[0]).toMatchObject({
+      id: "hose64-1",
+      source: "pump-0",
+      sourceHandle: "outlet-1",
+      target: "coupling-2",
+      targetHandle: null,
+      selected: false,
+    });
+    // A fresh hose runs from the coupling into the appliance's inlet.
+    expect(result?.graph.edges[1]).toMatchObject({
+      id: "hose38-2",
+      type: "hose38",
+      source: "coupling-2",
+      sourceHandle: null,
+      target: "branch-1",
+      targetHandle: null,
+      data: {lengthMeters: 30},
+      selected: true,
+    });
+    expect(result?.graph.nodes.some((node) => node.selected)).toBe(false);
+    expect(result?.focus).toEqual({x: 0, y: 240});
+  });
+
+  it("keeps the appliance inlet handle when splicing a coupling", () => {
     const graph: Graph = {
       nodes: [
         {id: "hydrant-0", type: "hydrant", position: {x: 0, y: 0}, data: {}},
         {id: "pump-1", type: "pump", position: {x: 0, y: 120}, data: {}},
       ],
-      edges: [{id: "hose64-1", type: "hose64", source: "hydrant-0", target: "pump-1", selected: true}],
+      edges: [
+        {
+          id: "hose64-1",
+          type: "hose64",
+          source: "hydrant-0",
+          sourceHandle: "outlet-1",
+          target: "pump-1",
+          targetHandle: "inlet-1",
+          selected: true,
+        },
+      ],
     };
 
-    expect(addHose(graph, "hose64", 2)).toBeNull();
+    const result = addHose(graph, "hose64", 2);
+
+    expect(result?.graph.edges[1]).toMatchObject({source: "coupling-2", target: "pump-1", targetHandle: "inlet-1"});
+    expect(result?.graph.nodes[1].position).toEqual({x: 0, y: 240});
   });
 });

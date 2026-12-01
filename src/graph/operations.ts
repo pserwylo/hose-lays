@@ -114,13 +114,58 @@ export const addAppliance = (graph: Graph, type: string, index: number): GraphUp
   };
 };
 
+// A selected hose that already ends at a real appliance extends at that seam:
+// the hose is retargeted onto a new coupling spliced in above the appliance's
+// inlet, a fresh hose runs from the coupling into the appliance, and the
+// appliance shifts one hose length downstream. Returns null when the selection
+// is not such a hose.
+const extendAtAppliance = (graph: Graph, type: string, index: number): GraphUpdate | null => {
+  const edge = graph.edges.find((candidate) => candidate.selected);
+  const appliance = edge && graph.nodes.find((node) => node.id === edge.target);
+  if (!edge || !appliance || !isAppliance(appliance) || firstInlet(appliance.type ?? '') === undefined) {
+    return null;
+  }
+
+  const cleared = clearSelection(graph);
+  const coupling = `coupling-${index}`;
+  const position = {...appliance.position};
+  const downstream = {
+    x: appliance.position.x,
+    y: appliance.position.y + HOSE_LENGTH_METERS * PIXELS_PER_METER,
+  };
+  return {
+    graph: {
+      nodes: [
+        ...cleared.nodes.map((node) => (node.id === appliance.id ? {...node, position: downstream} : node)),
+        {id: coupling, type: 'coupling', position, data: defaultNodeData('coupling')},
+      ],
+      edges: [
+        ...cleared.edges.map((candidate) =>
+          candidate.id === edge.id ? {...candidate, target: coupling, targetHandle: null} : candidate
+        ),
+        {
+          id: `${type}-${index}`,
+          type,
+          source: coupling,
+          sourceHandle: null,
+          target: appliance.id,
+          targetHandle: edge.targetHandle ?? null,
+          data: {lengthMeters: HOSE_LENGTH_METERS},
+          selected: true,
+        },
+      ],
+    },
+    focus: downstream,
+  };
+};
+
 // Lays one length of hose from the selected anchor to a new open end, selecting
 // the hose so the run can be extended next. When the anchor is an open end it
 // becomes the coupling at the seam, with a fresh open end appended downstream.
 // Returns null when the anchor cannot take a hose.
 export const addHose = (graph: Graph, type: string, index: number): GraphUpdate | null => {
   const anchor = resolveAnchor(graph);
-  if (!anchor) return null;
+  if (!anchor) return extendAtAppliance(graph, type, index);
 
   const sourceHandle = anchor.type === 'openEnd' ? null : getFreeOutlet(anchor, graph.edges);
   if (sourceHandle === undefined) return null;
