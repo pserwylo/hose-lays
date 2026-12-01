@@ -9,9 +9,13 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "lint:fix": "eslint --fix .",
+    "typecheck": "tsc --noEmit --project tsconfig.app.json",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@types/d3": "^7.4.3",
+    "@xyflow/react": "^13.0.3",
+    "d3": "^7.9.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
