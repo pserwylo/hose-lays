@@ -29,13 +29,19 @@ export default function App() {
   const readings = useMemo<Readings>(() => toReadings(graph, solution), [graph, solution]);
   const readingsValue = useMemo(() => ({showDerived, readings}), [showDerived, readings]);
 
-  // Flow drives the hose animation, so pass the solved value to the edge
-  // components without writing it back into the authored graph.
+  // Flow drives the hose animation and the inlet/outlet pressures drive its
+  // gradient, so pass the solved values to the edge components without writing
+  // them back into the authored graph.
   const displayEdges = useMemo(
-    () => graph.edges.map((edge) => ({
-      ...edge,
-      data: {...edge.data, flowLpm: solution.edges[edge.id]?.flowLpm ?? 0},
-    })),
+    () => graph.edges.map((edge) => {
+      const solved = solution.edges[edge.id];
+      const fromKPa = solution.nodes[edge.source]?.outputKPa;
+      const toKPa = fromKPa === undefined ? undefined : Math.max(0, fromKPa - (solved?.lossKPa ?? 0));
+      return {
+        ...edge,
+        data: {...edge.data, flowLpm: solved?.flowLpm ?? 0, fromKPa, toKPa},
+      };
+    }),
     [graph.edges, solution]
   );
 
