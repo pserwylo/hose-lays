@@ -7,6 +7,7 @@ import {
   HYDRANT_STATIC_PRESSURE_KPA,
   PUMP_DEFAULT_PRESSURE_KPA,
   PUMP_MAX_PRESSURE_KPA,
+  pumpDischargeKPa,
 } from "./constants.ts";
 import type {BranchData, GatedYData, HydrantData, PumpData} from "./model.ts";
 import type {Reading, Readings} from "./readings.ts";
@@ -154,10 +155,14 @@ export const solve = (graph: Graph): Solution => {
       value = data.on ? data.staticPressureKPa ?? HYDRANT_STATIC_PRESSURE_KPA : 0;
     } else if (node.type === "pump") {
       const data = node.data as PumpData;
-      // A running pump supplies from its own tank at the throttle setting,
-      // regardless of intake; a stopped pump passes its intake through.
+      // A running pump supplies from its own tank, its discharge sagging as it
+      // moves more water; a stopped pump passes its intake through. The curve
+      // uses the pump's own total flow, which the demand pass already knows.
       value = data.on
-        ? Math.min(data.outletPressureKPa ?? PUMP_DEFAULT_PRESSURE_KPA, PUMP_MAX_PRESSURE_KPA)
+        ? Math.min(
+            pumpDischargeKPa(data.outletPressureKPa ?? PUMP_DEFAULT_PRESSURE_KPA, demand(id)),
+            PUMP_MAX_PRESSURE_KPA
+          )
         : inputPressure(id) ?? 0;
     } else {
       value = inputPressure(id) ?? 0;

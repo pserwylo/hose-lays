@@ -41,39 +41,78 @@ describe("solve", () => {
 
     const {nodes, edges} = solve(graph);
 
-    // The branch is rated 200 at 700 kPa but only 650 kPa reaches it, so it
-    // draws less (and draws the whole trunk with it).
-    const flow = branchFlowLpm(200, 650);
+    // The pump discharges less than its 700 kPa shutoff because it is moving
+    // water, and the branch draws what that pressure supports.
+    const flow = nodes.pump.flowLpm;
     expect(edges.h1).toEqual({flowLpm: flow, lossKPa: 50});
     expect(edges.h2).toEqual({flowLpm: flow, lossKPa: 50});
     expect(nodes.hydrant).toEqual({inputKPa: null, outputKPa: 800, flowLpm: flow});
-    expect(nodes.pump).toEqual({inputKPa: 750, outputKPa: 700, flowLpm: flow});
-    expect(nodes.branch.inputKPa).toBe(650);
+    expect(nodes.pump.inputKPa).toBe(750);
+    expect(nodes.branch.inputKPa).toBeCloseTo(nodes.pump.outputKPa - 50, 6);
+    expect(nodes.pump.outputKPa).toBeLessThan(700);
+  });
+
+  it("drops discharge as a pump moves more water", () => {
+    const branchOn = (flowLpm: number): Graph => ({
+      nodes: [n("pump", "pump", {on: true, outletPressureKPa: 700}), n("branch", "branch", {open: true, flowLpm})],
+      edges: [e("h1", "hose64", "pump", "branch")],
+    });
+
+    const light = solve(branchOn(115)).nodes.pump;
+    const heavy = solve(branchOn(475)).nodes.pump;
+
+    expect(light.flowLpm).toBeLessThan(heavy.flowLpm);
+    expect(light.outputKPa).toBeGreaterThan(heavy.outputKPa);
+  });
+
+  it("raises the surviving line's pressure when the other is shut off", () => {
+    const twin = (branchAOpen: boolean): Graph => ({
+      nodes: [
+        n("pump", "pump", {on: true, outletPressureKPa: 1100}),
+        n("branchA", "branch", {open: branchAOpen, flowLpm: 360}),
+        n("branchB", "branch", {open: true, flowLpm: 360}),
+      ],
+      edges: [
+        e("h1", "hose38", "pump", "branchA", {sourceHandle: "outlet-1"}),
+        e("h2", "hose38", "pump", "branchB", {sourceHandle: "outlet-2"}),
+      ],
+    });
+
+    const both = solve(twin(true));
+    const one = solve(twin(false));
+
+    // Shutting a line off lightens the pump, so discharge rises, and the
+    // remaining branch sees both the higher discharge and more flow.
+    expect(one.nodes.pump.outputKPa).toBeGreaterThan(both.nodes.pump.outputKPa);
+    expect(one.nodes.branchB.inputKPa!).toBeGreaterThan(both.nodes.branchB.inputKPa!);
+    expect(one.nodes.branchB.flowLpm).toBeGreaterThan(both.nodes.branchB.flowLpm);
   });
 
   it("lets a branch draw its rated flow when it receives the rated pressure", () => {
+    // A stiff source at exactly the rated pressure, so the branch sees 700 kPa
+    // and the test isolates the orifice law from the pump curve.
     const graph: Graph = {
       nodes: [
-        n("pump", "pump", {on: true, outletPressureKPa: 700}),
+        n("hydrant", "hydrant", {on: true, staticPressureKPa: 750}),
         n("branch", "branch", {open: true, flowLpm: 230}),
       ],
-      edges: [e("h1", "hose64", "pump", "branch")],
+      edges: [e("h1", "hose64", "hydrant", "branch")],
     };
 
-    // 700 kPa arrives via a 64mm hose at 230 L/min (50 kPa loss), so the
-    // branch draws its rating almost exactly.
+    // 750 kPa arrives via a 64mm hose at 230 L/min (50 kPa loss), so the
+    // branch sees its rated 700 kPa and draws its rating.
     const {nodes} = solve(graph);
-    expect(nodes.branch.inputKPa).toBe(650);
-    expect(nodes.branch.flowLpm).toBeCloseTo(branchFlowLpm(230, 650), 6);
+    expect(nodes.branch.inputKPa).toBe(700);
+    expect(nodes.branch.flowLpm).toBeCloseTo(230, 6);
   });
 
   it("passes more than the rated flow when the branch is over-pressured", () => {
     const graph: Graph = {
       nodes: [
-        n("pump", "pump", {on: true, outletPressureKPa: 1400}),
+        n("hydrant", "hydrant", {on: true, staticPressureKPa: 1400}),
         n("branch", "branch", {open: true, flowLpm: 115}),
       ],
-      edges: [e("h1", "hose64", "pump", "branch")],
+      edges: [e("h1", "hose64", "hydrant", "branch")],
     };
 
     // Rated 115 at 700 kPa; at 1350 kPa the orifice passes well over that.
@@ -144,8 +183,10 @@ describe("solve", () => {
     const {nodes} = solve(graph);
 
     expect(nodes.pump.inputKPa).toBeNull();
-    expect(nodes.pump.outputKPa).toBe(700);
-    expect(nodes.branch.inputKPa).toBe(650);
+    // No intake, so the pump feeds from its own tank; discharge sags below the
+    // 700 kPa shutoff because it is moving water.
+    expect(nodes.pump.outputKPa).toBeLessThan(700);
+    expect(nodes.branch.inputKPa).toBeCloseTo(nodes.pump.outputKPa - 50, 6);
   });
 
   it("clamps a pump to the 1400 kPa hose limit", () => {
@@ -196,10 +237,10 @@ describe("solve", () => {
 
     const {nodes, edges} = solve(graph);
 
-    const flow = branchFlowLpm(100, 650);
     expect(edges.h1).toEqual({flowLpm: 0, lossKPa: 0});
-    expect(edges.h2).toEqual({flowLpm: flow, lossKPa: 50});
-    expect(nodes.pump.flowLpm).toBeCloseTo(flow, 6);
+    expect(edges.h2.lossKPa).toBe(50);
+    expect(edges.h2.flowLpm).toBe(nodes.pump.flowLpm);
+    expect(nodes.branchB.flowLpm).toBeGreaterThan(0);
   });
 
   it("leaves pump outlets open when no gate is authored", () => {
@@ -211,8 +252,9 @@ describe("solve", () => {
       edges: [e("h1", "hose64", "pump", "branch", {sourceHandle: "outlet-3"})],
     };
 
-    const flow = branchFlowLpm(200, 650);
-    expect(solve(graph).edges.h1).toEqual({flowLpm: flow, lossKPa: 50});
+    const solved = solve(graph);
+    expect(solved.edges.h1.lossKPa).toBe(50);
+    expect(solved.edges.h1.flowLpm).toBeGreaterThan(0);
   });
 
   it("treats an open end as a dead end", () => {
@@ -248,20 +290,24 @@ describe("toReadings", () => {
   };
 
   it("labels a pump's intake, discharge and flow", () => {
-    const readings = toReadings(graph, solve(graph));
+    const solution = solve(graph);
+    const readings = toReadings(graph, solution);
 
-    const flow = `${Math.round(branchFlowLpm(200, 650))} L/min`;
+    const flow = `${Math.round(solution.nodes.pump.flowLpm)} L/min`;
     expect(readings.pump).toEqual([
       {label: "Inlet pressure", value: "750 kPa"},
-      {label: "Outlet pressure", value: "700 kPa"},
+      {label: "Outlet pressure", value: `${Math.round(solution.nodes.pump.outputKPa)} kPa`},
       {label: "Flow", value: flow},
     ]);
+    // The pump is working, so its discharge sits below the 700 kPa shutoff.
+    expect(solution.nodes.pump.outputKPa).toBeLessThan(700);
   });
 
   it("labels a hose's flow and friction loss", () => {
-    const readings = toReadings(graph, solve(graph));
+    const solution = solve(graph);
+    const readings = toReadings(graph, solution);
 
-    const flow = `${Math.round(branchFlowLpm(200, 650))} L/min`;
+    const flow = `${Math.round(solution.edges.h1.flowLpm)} L/min`;
     expect(readings.h1).toEqual([
       {label: "Flow", value: flow},
       {label: "Friction loss", value: "50 kPa"},
@@ -269,11 +315,12 @@ describe("toReadings", () => {
   });
 
   it("shows a branch's nozzle pressure and the flow it actually draws", () => {
-    const readings = toReadings(graph, solve(graph));
+    const solution = solve(graph);
+    const readings = toReadings(graph, solution);
 
-    const flow = `${Math.round(branchFlowLpm(200, 650))} L/min`;
+    const flow = `${Math.round(solution.nodes.branch.flowLpm)} L/min`;
     expect(readings.branch).toEqual([
-      {label: "Inlet pressure", value: "650 kPa"},
+      {label: "Inlet pressure", value: `${Math.round(solution.nodes.branch.inputKPa!)} kPa`},
       {label: "Flow", value: flow},
     ]);
   });

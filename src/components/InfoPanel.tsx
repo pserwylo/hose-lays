@@ -164,16 +164,21 @@ export default function InfoPanel({
               control={<Switch checked={data.on} onChange={(_, value) => update({on: value})} />}
               label="Pump on"
             />
-            <SliderRow
-              label="Throttle"
-              value={data.outletPressureKPa}
-              min={0}
-              max={PUMP_MAX_PRESSURE_KPA}
-              step={50}
-              unit="kPa"
-              disabled={!data.on}
-              onChange={(value) => update({outletPressureKPa: value})}
-            />
+            <Stack spacing={0.5}>
+              <SliderRow
+                label="Throttle"
+                value={data.outletPressureKPa}
+                min={0}
+                max={PUMP_MAX_PRESSURE_KPA}
+                step={50}
+                unit="kPa"
+                disabled={!data.on}
+                onChange={(value) => update({outletPressureKPa: value})}
+              />
+              <Typography variant="caption" color="text.secondary">
+                Shutoff pressure; discharge sags as flow rises.
+              </Typography>
+            </Stack>
             <Stack spacing={1}>
               <Typography variant="body2">Outlets</Typography>
               <ToggleButtonGroup

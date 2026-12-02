@@ -14,6 +14,11 @@ export const HYDRANT_SUPPLIES = [
 ];
 export const PUMP_MAX_PRESSURE_KPA = 1400;
 export const PUMP_DEFAULT_PRESSURE_KPA = 700;
+// A running pump's discharge sags as it moves more water: the throttle setting
+// is the shutoff pressure (no flow), and at this rated flow the discharge is
+// PUMP_RATED_PRESSURE_RATIO of it. Linear between; see `pumpDischargeKPa`.
+export const PUMP_RATED_FLOW_LPM = 1000;
+export const PUMP_RATED_PRESSURE_RATIO = 0.7;
 export const BRANCH_DEFAULT_FLOW_LPM = 230;
 export const BRANCH_MAX_FLOW_LPM = 500;
 // The pressure a branch's spray pattern is designed for. Its dial setting is the
@@ -38,3 +43,12 @@ export const branchConductance = (ratedFlowLpm: number): number =>
 
 export const branchFlowLpm = (ratedFlowLpm: number, pressureKPa: number): number =>
   pressureKPa <= 0 ? 0 : branchConductance(ratedFlowLpm) * Math.sqrt(pressureKPa);
+
+// A pump's discharge for a given total flow. `shutoffKPa` is the throttle
+// setting; discharge falls in a straight line to PUMP_RATED_PRESSURE_RATIO of it
+// at PUMP_RATED_FLOW_LPM, and keeps falling beyond. Floored at zero so an
+// over-drawn pump reads 0 rather than negative.
+export const pumpDischargeKPa = (shutoffKPa: number, flowLpm: number): number => {
+  const droop = shutoffKPa * (1 - PUMP_RATED_PRESSURE_RATIO) * (flowLpm / PUMP_RATED_FLOW_LPM);
+  return Math.max(0, shutoffKPa - droop);
+};
