@@ -27,7 +27,7 @@ type AddOperation = (graph: Graph, type: string, index: number) => GraphUpdate |
 export default function App() {
   const [history, setHistory] = useState(() => createHistory(initialExample.graph));
   const [showTooltips, setShowTooltips] = useState(true);
-  const [showDerived, setShowDerived] = useState(false);
+  const [showDerived, setShowDerived] = useState(true);
   const nextNodeId = useRef(0);
   const { setCenter, getViewport, fitView } = useReactFlow();
 
@@ -203,13 +203,13 @@ export default function App() {
         <MenuDrawer
           onNewHoseLay={newHoseLay}
           canNewHoseLay={graph.nodes.length > 0 || graph.edges.length > 0}
+          showDerived={showDerived}
+          onToggleDerived={setShowDerived}
         />
         <div className={selectedNode || selectedEdge ? 'zoom-controls zoom-controls--raised' : 'zoom-controls'}>
           <ViewToggles
             showTooltips={showTooltips}
             onToggleTooltips={setShowTooltips}
-            showDerived={showDerived}
-            onToggleDerived={setShowDerived}
           />
           <ZoomControls />
         </div>

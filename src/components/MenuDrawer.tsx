@@ -6,12 +6,17 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Divider,
   Drawer,
+  FormControlLabel,
+  FormHelperText,
   IconButton,
   ListItemButton,
   ListItemIcon,
   ListItemText,
   Stack,
+  Switch,
+  Typography,
 } from '@mui/material';
 import MenuIcon from '@mui/icons-material/Menu';
 import NoteAddIcon from '@mui/icons-material/NoteAdd';
@@ -22,9 +27,16 @@ import examples, {type Example} from '../graph/examples';
 type MenuDrawerProps = {
   onNewHoseLay: (example: Example) => void;
   canNewHoseLay: boolean;
+  showDerived: boolean;
+  onToggleDerived: (value: boolean) => void;
 };
 
-export default function MenuDrawer({ onNewHoseLay, canNewHoseLay }: MenuDrawerProps) {
+export default function MenuDrawer({
+  onNewHoseLay,
+  canNewHoseLay,
+  showDerived,
+  onToggleDerived,
+}: MenuDrawerProps) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [pending, setPending] = useState<Example | null>(null);
@@ -64,6 +76,24 @@ export default function MenuDrawer({ onNewHoseLay, canNewHoseLay }: MenuDrawerPr
               </ListItemButton>
             ))}
           </Collapse>
+          <Divider sx={{my: 1}} />
+          <Typography variant="overline" sx={{px: 2, color: 'text.secondary'}}>
+            Settings
+          </Typography>
+          <FormControlLabel
+            sx={{mx: 2}}
+            control={
+              <Switch
+                checked={showDerived}
+                onChange={(event) => onToggleDerived(event.target.checked)}
+              />
+            }
+            label="Show pressure loss"
+          />
+          <FormHelperText sx={{mx: 2, my: 0}}>
+            Turn this off to work out the pressure losses yourself before letting the system
+            show you the answer.
+          </FormHelperText>
         </Stack>
       </Drawer>
       <Dialog open={pending !== null} onClose={() => setPending(null)}>
