@@ -145,6 +145,38 @@ describe("solve", () => {
     expect(nodes.branchA.inputKPa).toBe(750);
   });
 
+  it("stops flow through a closed pump outlet but not the others", () => {
+    const graph: Graph = {
+      nodes: [
+        n("pump", "pump", {on: true, outletPressureKPa: 700, gates: {"outlet-1": false, "outlet-2": true}}),
+        n("branchA", "branch", {open: true, flowLpm: 200}),
+        n("branchB", "branch", {open: true, flowLpm: 100}),
+      ],
+      edges: [
+        e("h1", "hose64", "pump", "branchA", {sourceHandle: "outlet-1"}),
+        e("h2", "hose64", "pump", "branchB", {sourceHandle: "outlet-2"}),
+      ],
+    };
+
+    const {nodes, edges} = solve(graph);
+
+    expect(edges.h1).toEqual({flowLpm: 0, lossKPa: 0});
+    expect(edges.h2).toEqual({flowLpm: 100, lossKPa: 50});
+    expect(nodes.pump.flowLpm).toBe(100);
+  });
+
+  it("leaves pump outlets open when no gate is authored", () => {
+    const graph: Graph = {
+      nodes: [
+        n("pump", "pump", {on: true, outletPressureKPa: 700}),
+        n("branch", "branch", {open: true, flowLpm: 200}),
+      ],
+      edges: [e("h1", "hose64", "pump", "branch", {sourceHandle: "outlet-3"})],
+    };
+
+    expect(solve(graph).edges.h1).toEqual({flowLpm: 200, lossKPa: 50});
+  });
+
   it("treats an open end as a dead end", () => {
     const graph: Graph = {
       nodes: [n("hydrant", "hydrant", {on: true}), n("openEnd", "openEnd")],

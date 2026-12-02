@@ -40,6 +40,16 @@ const hoseSizes = [
   {type: 'hose25', label: '25'},
 ];
 
+// The default selected ToggleButton is a faint translucent grey that is hard to
+// read at a glance; fill it with the primary colour so the active choice is obvious.
+const toggleGroupSx = {
+  '& .MuiToggleButton-root.Mui-selected': {
+    bgcolor: 'primary.main',
+    color: 'primary.contrastText',
+    '&:hover': {bgcolor: 'primary.dark'},
+  },
+} as const;
+
 const SliderRow = ({
   label,
   value,
@@ -125,6 +135,7 @@ export default function InfoPanel({
                 exclusive
                 fullWidth
                 size="small"
+                sx={toggleGroupSx}
                 value={data.staticPressureKPa}
                 onChange={(_, pressure: number | null) => {
                   if (pressure !== null) update({staticPressureKPa: pressure});
@@ -143,6 +154,10 @@ export default function InfoPanel({
       }
       case 'pump': {
         const data = node.data as PumpData;
+        const gates = data.gates ?? {};
+        const openOutlets = nodePorts.pump.outlets
+          .map(String)
+          .filter((port) => gates[port] ?? true);
         controls = (
           <Stack spacing={2}>
             <FormControlLabel
@@ -159,6 +174,29 @@ export default function InfoPanel({
               disabled={!data.on}
               onChange={(value) => update({outletPressureKPa: value})}
             />
+            <Stack spacing={1}>
+              <Typography variant="body2">Outlets</Typography>
+              <ToggleButtonGroup
+                fullWidth
+                size="small"
+                sx={toggleGroupSx}
+                value={openOutlets}
+                onChange={(_, value: string[]) => {
+                  const open = value ?? [];
+                  update({
+                    gates: Object.fromEntries(
+                      nodePorts.pump.outlets.map((port) => [String(port), open.includes(String(port))])
+                    ),
+                  });
+                }}
+              >
+                {nodePorts.pump.outlets.map((port) => (
+                  <ToggleButton key={String(port)} value={String(port)}>
+                    {String(port).replace('outlet-', '')}
+                  </ToggleButton>
+                ))}
+              </ToggleButtonGroup>
+            </Stack>
           </Stack>
         );
         break;
@@ -177,6 +215,7 @@ export default function InfoPanel({
                 exclusive
                 fullWidth
                 size="small"
+                sx={toggleGroupSx}
                 value={data.flowLpm}
                 onChange={(_, flow: number | null) => {
                   if (flow !== null) update({flowLpm: flow});
@@ -231,6 +270,7 @@ export default function InfoPanel({
             exclusive
             fullWidth
             size="small"
+            sx={toggleGroupSx}
             value={edge?.type}
             onChange={(_, type: string | null) => {
               if (type && edge) onUpdateEdgeType(edge.id, type);

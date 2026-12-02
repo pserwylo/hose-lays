@@ -52,7 +52,13 @@ describe("addAppliance", () => {
     const result = addAppliance(emptyGraph, "pump", 0);
 
     expect(result?.graph.nodes).toEqual([
-      {id: "pump-0", type: "pump", position: {x: 0, y: 0}, data: {on: false, outletPressureKPa: 700}, selected: true},
+      {
+        id: "pump-0",
+        type: "pump",
+        position: {x: 0, y: 0},
+        data: {on: false, outletPressureKPa: 700, gates: {"outlet-1": true, "outlet-2": true, "outlet-3": true, "outlet-4": true}},
+        selected: true,
+      },
     ]);
   });
 
@@ -76,7 +82,11 @@ describe("addAppliance", () => {
     const result = addAppliance(layFirstHose(), "pump", 2);
 
     expect(result?.graph.nodes[1].type).toBe("pump");
-    expect(result?.graph.nodes[1].data).toEqual({on: false, outletPressureKPa: 700});
+    expect(result?.graph.nodes[1].data).toEqual({
+      on: false,
+      outletPressureKPa: 700,
+      gates: {"outlet-1": true, "outlet-2": true, "outlet-3": true, "outlet-4": true},
+    });
     expect(result?.graph.edges[0].targetHandle).toBe("inlet-1");
   });
 

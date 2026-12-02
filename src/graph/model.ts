@@ -17,9 +17,12 @@ export type HydrantData = {
 
 // A running pump adds pressure over its intake, so discharge is independent of
 // intake. `outletPressureKPa` is clamped to PUMP_MAX_PRESSURE_KPA by the solver.
+// One gate per outlet port lets individual deliveries be shut down, keyed by
+// port id (see nodePorts.pump).
 export type PumpData = {
   on: boolean;
   outletPressureKPa: number;
+  gates: Record<string, boolean>;
 };
 
 export type BranchData = {
@@ -39,7 +42,11 @@ export const defaultNodeData = (type: string): Record<string, unknown> => {
     case "hydrant":
       return {on: true, staticPressureKPa: HYDRANT_STATIC_PRESSURE_KPA};
     case "pump":
-      return {on: false, outletPressureKPa: PUMP_DEFAULT_PRESSURE_KPA};
+      return {
+        on: false,
+        outletPressureKPa: PUMP_DEFAULT_PRESSURE_KPA,
+        gates: {"outlet-1": true, "outlet-2": true, "outlet-3": true, "outlet-4": true},
+      };
     case "branch":
       return {open: false, flowLpm: BRANCH_DEFAULT_FLOW_LPM};
     case "gatedY":

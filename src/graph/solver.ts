@@ -46,10 +46,13 @@ const edgeLengthMeters = (edge: Edge): number => {
 };
 
 // An outlet whose gate is explicitly closed carries nothing downstream. A gate
-// that is absent (or anything but an unset gated Y port) counts as open.
+// that is absent (or an appliance without gates) counts as open. Appliances with
+// per-outlet gates: gated Ys on both ports, pumps on each of their four outlets.
+const gatedTypes = new Set(["gatedY", "pump"]);
+
 const outletClosed = (node: Node | undefined, handle: string | null | undefined): boolean => {
-  if (node?.type !== "gatedY") return false;
-  const gates = (node.data as GatedYData).gates ?? {};
+  if (!node || !gatedTypes.has(node.type ?? "")) return false;
+  const gates = (node.data as GatedYData | PumpData).gates ?? {};
   return gates[handle ?? ""] === false;
 };
 
