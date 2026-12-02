@@ -20,6 +20,7 @@ import {nodePorts} from '../graph/components/nodes/ports.ts';
 import {BRANCH_FLOWS, HYDRANT_SUPPLIES, PUMP_MAX_PRESSURE_KPA} from '../graph/constants.ts';
 import type {BranchData, GatedYData, HydrantData, PumpData} from '../graph/model.ts';
 import type {RuleOfThumb} from '../graph/ruleOfThumb.ts';
+import {useReadings} from '../graph/readings.ts';
 
 const nodeLabels: Record<string, string> = {
   hydrant: 'Hydrant',
@@ -104,7 +105,7 @@ const RuleOfThumbBlock = ({rule}: {rule: RuleOfThumb}) => {
   return (
     <Stack spacing={1} sx={{pt: 1, borderTop: 1, borderColor: 'divider'}}>
       <Stack direction="row" spacing={1} sx={{alignItems: 'center', justifyContent: 'space-between'}}>
-        <Typography variant="body2">Rule of thumb</Typography>
+        <Typography variant="body2">Friction loss</Typography>
         <Chip size="small" color={verdict.color} label={verdict.label} />
       </Stack>
       <Stack spacing={0.25}>
@@ -123,13 +124,13 @@ const RuleOfThumbBlock = ({rule}: {rule: RuleOfThumb}) => {
         ))}
         <Stack direction="row" spacing={1.5} sx={{justifyContent: 'space-between'}}>
           <Typography variant="caption" color="text.secondary">
-            Rule total
+            Rule of thumb
           </Typography>
           <Typography variant="caption">{rule.totalKPa} kPa</Typography>
         </Stack>
         <Stack direction="row" spacing={1.5} sx={{justifyContent: 'space-between'}}>
           <Typography variant="caption" color="text.secondary">
-            This simulation
+            Actual loss
           </Typography>
           <Typography variant="caption">{rule.actualKPa} kPa</Typography>
         </Stack>
@@ -157,6 +158,7 @@ export default function InfoPanel({
 }: InfoPanelProps) {
   const isDesktop = useMediaQuery('(min-width: 600px)');
   const [expanded, setExpanded] = useState(false);
+  const {showDerived} = useReadings();
 
   const selectionId = node?.id ?? edge?.id;
   useEffect(() => {
@@ -419,7 +421,7 @@ export default function InfoPanel({
       <Divider />
       <Stack spacing={2} sx={{p: 1.5, overflowY: 'auto', flex: 1, minHeight: 0}}>
         {controls}
-        {ruleOfThumb && <RuleOfThumbBlock rule={ruleOfThumb} />}
+        {ruleOfThumb && showDerived && <RuleOfThumbBlock rule={ruleOfThumb} />}
       </Stack>
     </Paper>
   );
