@@ -3,6 +3,7 @@ import type {Graph} from "./operations.ts";
 import {
   BRANCH_DEFAULT_FLOW_LPM,
   branchFlowLpm,
+  FRICTION_ANCHORS,
   HOSE_LENGTH_METERS,
   HYDRANT_STATIC_PRESSURE_KPA,
   PUMP_DEFAULT_PRESSURE_KPA,
@@ -32,12 +33,31 @@ const DIAMETERS: Record<string, number> = {hose25: 25, hose38: 38, hose64: 64};
 // Manually drawn connections arrive without a hose type; treat them as 64mm.
 const DEFAULT_DIAMETER_MM = 64;
 
-// Friction loss per 30m at a flow, from the rules of thumb in AGENTS.md. 25mm
-// borrows the 38mm brackets; flows beyond the tabulated range clamp to the top
-// bracket (38mm at 250 L/min starts the second bracket). Steps, not curves.
+// Friction loss per 30m at a flow, interpolated between the anchors in
+// AGENTS.md. A smooth curve keeps a pressure-driven branch on a single
+// operating point; the old hard step could leave none at all. 25mm borrows the
+// narrow anchors. The loss holds at the first anchor below its flow and follows
+// the final segment above the last.
 export const frictionLossPer30m = (diameterMm: number, flowLpm: number): number => {
-  if (diameterMm <= 38) return flowLpm <= 250 ? 100 : 250;
-  return flowLpm <= 500 ? 50 : 100;
+  const anchors = FRICTION_ANCHORS[diameterMm <= 38 ? "narrow" : "wide"];
+  const first = anchors[0];
+  const last = anchors[anchors.length - 1];
+  if (flowLpm <= first.flowLpm) return first.lossKPa;
+  if (flowLpm >= last.flowLpm) {
+    const segment = anchors[anchors.length - 2];
+    const slope = (last.lossKPa - segment.lossKPa) / (last.flowLpm - segment.flowLpm);
+    return last.lossKPa + slope * (flowLpm - last.flowLpm);
+  }
+
+  for (let i = 1; i < anchors.length; i++) {
+    const upper = anchors[i];
+    if (flowLpm <= upper.flowLpm) {
+      const lower = anchors[i - 1];
+      const fraction = (flowLpm - lower.flowLpm) / (upper.flowLpm - lower.flowLpm);
+      return lower.lossKPa + fraction * (upper.lossKPa - lower.lossKPa);
+    }
+  }
+  return last.lossKPa;
 };
 
 const edgeDiameterMm = (type: string | undefined): number => DIAMETERS[type ?? ""] ?? DEFAULT_DIAMETER_MM;

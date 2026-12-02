@@ -19,5 +19,7 @@ Friction loss rules are approximate rules of thumb:
  * 38mm hose - flow rate 250-500LPM - 250kPA pressure loss per 30m length.
  * 64mm hose - flow rate 0-500 - 50kPA pressure loss per 30m length.
  * 64mm hose - flow rate 500-1000 - 100kPA pressure loss per 30m length.
+ * Loss is interpolated smoothly between these anchors (not stepped at the
+   boundaries), so a pressure-driven branch has a single operating point.
  * Pump can't go above 1400kPa (hose is typically only tested to this pressure).
  * Assume hydrants provide 800kPa static pressure for now.

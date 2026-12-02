@@ -28,6 +28,24 @@ export const PUMP_AUTO_RATE_KPA_PER_SECOND = 250;
 export const PUMP_AUTO_LAG_SECONDS = 0.4;
 export const BRANCH_DEFAULT_FLOW_LPM = 230;
 export const BRANCH_MAX_FLOW_LPM = 500;
+// Friction loss per 30m, as anchors from the rules of thumb in AGENTS.md. The
+// loss is taken to vary smoothly between them rather than jumping at each
+// bracket, so a pressure-driven branch has a single operating point instead of
+// flip-flopping across a step. The loss holds at the first anchor below its flow
+// (matching "0-250 LPM: 100 kPa") and extrapolates along the final segment
+// above the last, so more flow always costs more. 25mm borrows the narrow
+// anchors (AGENTS.md treats it the same as 38mm).
+export type FrictionAnchor = {flowLpm: number; lossKPa: number};
+export const FRICTION_ANCHORS: Record<"narrow" | "wide", FrictionAnchor[]> = {
+  narrow: [
+    {flowLpm: 250, lossKPa: 100},
+    {flowLpm: 500, lossKPa: 250},
+  ],
+  wide: [
+    {flowLpm: 500, lossKPa: 50},
+    {flowLpm: 1000, lossKPa: 100},
+  ],
+};
 // The pressure a branch's spray pattern is designed for. Its dial setting is the
 // flow it is rated to pass at this pressure; below it, less water and a poorer
 // pattern. See `branchFlowLpm`.

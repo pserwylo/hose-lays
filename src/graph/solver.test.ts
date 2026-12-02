@@ -11,20 +11,50 @@ const e = (id: string, type: string, source: string, target: string, extra: Part
   ({id, type, source, target, data: {lengthMeters: 30}, ...extra});
 
 describe("frictionLossPer30m", () => {
-  it("uses the 64mm brackets, lower bound inclusive", () => {
-    expect(frictionLossPer30m(64, 0)).toBe(50);
+  it("honours the 64mm anchors", () => {
     expect(frictionLossPer30m(64, 500)).toBe(50);
-    expect(frictionLossPer30m(64, 501)).toBe(100);
+    expect(frictionLossPer30m(64, 1000)).toBe(100);
   });
 
-  it("uses the 38mm brackets with a step at 250 L/min", () => {
+  it("honours the 38mm anchors", () => {
     expect(frictionLossPer30m(38, 250)).toBe(100);
-    expect(frictionLossPer30m(38, 251)).toBe(250);
+    expect(frictionLossPer30m(38, 500)).toBe(250);
   });
 
-  it("models 25mm with the 38mm rules", () => {
-    expect(frictionLossPer30m(25, 200)).toBe(100);
-    expect(frictionLossPer30m(25, 300)).toBe(250);
+  it("interpolates smoothly between the anchors", () => {
+    // 38mm: 100 -> 250 kPa over 250 -> 500 L/min (0.6 kPa per L/min).
+    expect(frictionLossPer30m(38, 375)).toBeCloseTo(175, 6);
+    // 64mm: 50 -> 100 kPa over 500 -> 1000 L/min (0.1 kPa per L/min).
+    expect(frictionLossPer30m(64, 750)).toBeCloseTo(75, 6);
+  });
+
+  it("holds at the first anchor below it", () => {
+    expect(frictionLossPer30m(38, 100)).toBe(100);
+    expect(frictionLossPer30m(38, 0)).toBe(100);
+    expect(frictionLossPer30m(64, 200)).toBe(50);
+  });
+
+  it("extrapolates along the last segment above it", () => {
+    // 38mm beyond 500 L/min keeps climbing at the 0.6 slope.
+    expect(frictionLossPer30m(38, 600)).toBeCloseTo(310, 6);
+    // 64mm beyond 1000 L/min keeps climbing at the 0.1 slope.
+    expect(frictionLossPer30m(64, 1200)).toBeCloseTo(120, 6);
+  });
+
+  it("never falls as flow rises", () => {
+    for (const diameter of [25, 38, 64]) {
+      let previous = 0;
+      for (let flow = 0; flow <= 1200; flow += 25) {
+        const loss = frictionLossPer30m(diameter, flow);
+        expect(loss).toBeGreaterThanOrEqual(previous);
+        previous = loss;
+      }
+    }
+  });
+
+  it("models 25mm with the 38mm curve", () => {
+    expect(frictionLossPer30m(25, 250)).toBe(100);
+    expect(frictionLossPer30m(25, 500)).toBe(250);
   });
 });
 
@@ -269,13 +299,47 @@ describe("solve", () => {
     expect(nodes.openEnd).toEqual({inputKPa: 800, outputKPa: 800, flowLpm: 0});
   });
 
-  it("uses the 38mm rules for a 25mm hose", () => {
+  it("uses the 38mm curve for a 25mm hose", () => {
     const graph: Graph = {
       nodes: [n("hydrant", "hydrant", {on: true}), n("branch", "branch", {open: true, flowLpm: 300})],
       edges: [e("h1", "hose25", "hydrant", "branch")],
     };
 
-    expect(solve(graph).edges.h1.lossKPa).toBe(250);
+    // 25mm borrows the narrow curve, so the loss matches it at the flow the
+    // branch actually draws (not its 300 dial rating).
+    const {nodes, edges} = solve(graph);
+    expect(edges.h1.lossKPa).toBeCloseTo(frictionLossPer30m(38, nodes.branch.flowLpm), 6);
+  });
+
+  it("settles a long, heavily loaded line instead of oscillating", () => {
+    // A 360-rated branch on four 38mm lengths off a 1100 kPa pump. With a step
+    // friction law this had no operating point and the solver reported
+    // impossible figures (high flow at near-zero pressure); the smooth curve
+    // gives it a single answer that satisfies the orifice law.
+    const graph: Graph = {
+      nodes: [
+        n("pump", "pump", {on: true, outletPressureKPa: 1100}),
+        n("c1", "coupling"),
+        n("c2", "coupling"),
+        n("c3", "coupling"),
+        n("branch", "branch", {open: true, flowLpm: 360}),
+      ],
+      edges: [
+        e("h1", "hose38", "pump", "c1", {sourceHandle: "outlet-1"}),
+        e("h2", "hose38", "c1", "c2"),
+        e("h3", "hose38", "c2", "c3"),
+        e("h4", "hose38", "c3", "branch"),
+      ],
+    };
+
+    const {nodes: solved} = solve(graph);
+
+    const inlet = solved.branch.inputKPa ?? 0;
+    expect(inlet).toBeGreaterThan(0);
+    expect(solved.branch.flowLpm).toBeCloseTo(branchFlowLpm(360, inlet), 0);
+    // Starved but not dead: less than the dial rating, and not absurdly so.
+    expect(solved.branch.flowLpm).toBeLessThan(360);
+    expect(solved.branch.flowLpm).toBeGreaterThan(100);
   });
 });
 
