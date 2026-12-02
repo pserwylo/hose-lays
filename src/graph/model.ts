@@ -16,11 +16,16 @@ export type HydrantData = {
 };
 
 // A running pump adds pressure over its intake, so discharge is independent of
-// intake. `outletPressureKPa` is clamped to PUMP_MAX_PRESSURE_KPA by the solver.
-// One gate per outlet port lets individual deliveries be shut down, keyed by
-// port id (see nodePorts.pump).
+// intake. In manual mode `outletPressureKPa` is the throttle (a shutoff
+// pressure, see `pumpDischargeKPa`); in auto it is the target discharge the
+// pump drives toward. Clamped to PUMP_MAX_PRESSURE_KPA by the solver. One gate
+// per outlet port lets individual deliveries be shut down, keyed by port id
+// (see nodePorts.pump).
+export type PumpMode = 'manual' | 'auto';
+
 export type PumpData = {
   on: boolean;
+  mode: PumpMode;
   outletPressureKPa: number;
   gates: Record<string, boolean>;
 };
@@ -47,6 +52,7 @@ export const defaultNodeData = (type: string): Record<string, unknown> => {
     case "pump":
       return {
         on: false,
+        mode: "manual",
         outletPressureKPa: PUMP_DEFAULT_PRESSURE_KPA,
         gates: {"outlet-1": true, "outlet-2": true, "outlet-3": true, "outlet-4": true},
       };

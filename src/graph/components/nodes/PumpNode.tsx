@@ -6,7 +6,7 @@ import type {PumpData} from "../../model.ts";
 import {assetUrl} from "../../../assets.ts";
 
 const PumpNode = ({id, data}: NodeProps) => {
-  const {on, outletPressureKPa, gates = {}} = data as PumpData;
+  const {on, mode = 'manual', outletPressureKPa, gates = {}} = data as PumpData;
   return (
     <div className="pump-node">
       <img src={assetUrl("pumper.png")} style={{ width: '120px' }} />
@@ -19,7 +19,8 @@ const PumpNode = ({id, data}: NodeProps) => {
         nodeId={id}
         authored={[
           {label: 'Pump', value: on ? 'On' : 'Off'},
-          {label: 'Throttle', value: `${outletPressureKPa} kPa`},
+          {label: 'Mode', value: mode === 'auto' ? 'Auto' : 'Manual'},
+          {label: mode === 'auto' ? 'Target' : 'Throttle', value: `${outletPressureKPa} kPa`},
           ...nodePorts.pump.outlets.map((port) => ({
             label: `Outlet ${String(port).replace('outlet-', '')}`,
             value: (gates[String(port)] ?? true) ? 'Open' : 'Closed',

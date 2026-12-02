@@ -19,6 +19,13 @@ export const PUMP_DEFAULT_PRESSURE_KPA = 700;
 // PUMP_RATED_PRESSURE_RATIO of it. Linear between; see `pumpDischargeKPa`.
 export const PUMP_RATED_FLOW_LPM = 1000;
 export const PUMP_RATED_PRESSURE_RATIO = 0.7;
+// Auto mode moves the throttle toward its target at this rate (kPa per second),
+// which is what produces the brief sag or spike before the pump has caught up.
+// Manual is instant; the operator is the loop.
+export const PUMP_AUTO_RATE_KPA_PER_SECOND = 250;
+// Time constant of the pump's pressure sensing: the loop reacts to a discharge
+// low-passed over this window, so it takes a moment to notice a change at all.
+export const PUMP_AUTO_LAG_SECONDS = 0.4;
 export const BRANCH_DEFAULT_FLOW_LPM = 230;
 export const BRANCH_MAX_FLOW_LPM = 500;
 // The pressure a branch's spray pattern is designed for. Its dial setting is the

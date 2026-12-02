@@ -70,16 +70,24 @@ const pushEdge = (map: Map<string, Edge[]>, key: string, edge: Edge) => {
 // flow and inlet pressure are therefore mutually dependent, so we seed every
 // open branch at its rated flow and iterate: recompute losses from the current
 // flows, read each branch's resulting inlet pressure, derive its new flow, and
-// repeat until the flows settle. The square-root law is well behaved and this
-// converges in a handful of passes.
-const MAX_ITERATIONS = 40;
-const CONVERGENCE_LPM = 0.01;
+// repeat until the flows settle. The square-root law is well behaved, but the
+// friction loss is a step function of flow, so a branch sitting on a bracket
+// boundary makes the naive update oscillate; the flow is therefore relaxed
+// toward each new value rather than snapped to it.
+const MAX_ITERATIONS = 200;
+const CONVERGENCE_LPM = 0.05;
+const RELAXATION = 0.5;
 
 // Opens the branch dial at whatever it is rated for; the loop corrects it.
 const seededBranchFlow = (node: Node): number =>
   (node.data as BranchData).flowLpm ?? BRANCH_DEFAULT_FLOW_LPM;
 
-export const solve = (graph: Graph): Solution => {
+// Live throttle (shutoff pressure) per pump id, overriding the authored value.
+// Auto mode moves this over time; manual and the no-runtime case fall through to
+// `outletPressureKPa`. Absent ids use the authored setting.
+export type PumpThrottles = Record<string, number>;
+
+export const solve = (graph: Graph, throttles: PumpThrottles = {}): Solution => {
   const nodeById = new Map(graph.nodes.map((node) => [node.id, node]));
   const outgoing = new Map<string, Edge[]>();
   const incoming = new Map<string, Edge[]>();
@@ -158,9 +166,11 @@ export const solve = (graph: Graph): Solution => {
       // A running pump supplies from its own tank, its discharge sagging as it
       // moves more water; a stopped pump passes its intake through. The curve
       // uses the pump's own total flow, which the demand pass already knows.
+      // Auto mode supplies a live throttle; otherwise the authored setting.
+      const shutoff = throttles[id] ?? data.outletPressureKPa ?? PUMP_DEFAULT_PRESSURE_KPA;
       value = data.on
         ? Math.min(
-            pumpDischargeKPa(data.outletPressureKPa ?? PUMP_DEFAULT_PRESSURE_KPA, demand(id)),
+            pumpDischargeKPa(shutoff, demand(id)),
             PUMP_MAX_PRESSURE_KPA
           )
         : inputPressure(id) ?? 0;
@@ -172,15 +182,17 @@ export const solve = (graph: Graph): Solution => {
   }
 
   // Relax the branch flows until they stop moving. Each pass recomputes the
-  // branch's inlet pressure from the current flows, then resizes its flow to the
-  // orifice law at that pressure.
+  // branch's inlet pressure from the current flows, then eases its flow toward
+  // the orifice law at that pressure. The easing is what keeps a branch on a
+  // friction bracket boundary from flip-flopping between two losses.
   for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
     let largestChange = 0;
     const next = new Map(branchFlows);
     for (const [id, flow] of branchFlows) {
       const data = nodeById.get(id)?.data as BranchData | undefined;
       const pressure = inputPressure(id) ?? 0;
-      const revised = branchFlowLpm(data?.flowLpm ?? BRANCH_DEFAULT_FLOW_LPM, pressure);
+      const target = branchFlowLpm(data?.flowLpm ?? BRANCH_DEFAULT_FLOW_LPM, pressure);
+      const revised = flow + RELAXATION * (target - flow);
       next.set(id, revised);
       largestChange = Math.max(largestChange, Math.abs(revised - flow));
     }

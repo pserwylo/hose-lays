@@ -155,6 +155,7 @@ export default function InfoPanel({
       case 'pump': {
         const data = node.data as PumpData;
         const gates = data.gates ?? {};
+        const isAuto = data.mode === 'auto';
         const openOutlets = nodePorts.pump.outlets
           .map(String)
           .filter((port) => gates[port] ?? true);
@@ -164,9 +165,25 @@ export default function InfoPanel({
               control={<Switch checked={data.on} onChange={(_, value) => update({on: value})} />}
               label="Pump on"
             />
+            <Stack spacing={1}>
+              <Typography variant="body2">Mode</Typography>
+              <ToggleButtonGroup
+                exclusive
+                fullWidth
+                size="small"
+                sx={toggleGroupSx}
+                value={data.mode ?? 'manual'}
+                onChange={(_, mode: string | null) => {
+                  if (mode !== null) update({mode});
+                }}
+              >
+                <ToggleButton value="manual">Manual</ToggleButton>
+                <ToggleButton value="auto">Auto</ToggleButton>
+              </ToggleButtonGroup>
+            </Stack>
             <Stack spacing={0.5}>
               <SliderRow
-                label="Throttle"
+                label={isAuto ? 'Target pressure' : 'Throttle'}
                 value={data.outletPressureKPa}
                 min={0}
                 max={PUMP_MAX_PRESSURE_KPA}
@@ -176,7 +193,9 @@ export default function InfoPanel({
                 onChange={(value) => update({outletPressureKPa: value})}
               />
               <Typography variant="caption" color="text.secondary">
-                Shutoff pressure; discharge sags as flow rises.
+                {isAuto
+                  ? 'The pump drives the throttle to hold this discharge.'
+                  : 'Shutoff pressure; discharge sags as flow rises until you adjust it.'}
               </Typography>
             </Stack>
             <Stack spacing={1}>

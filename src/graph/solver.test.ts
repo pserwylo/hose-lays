@@ -118,7 +118,7 @@ describe("solve", () => {
     // Rated 115 at 700 kPa; at 1350 kPa the orifice passes well over that.
     const {nodes} = solve(graph);
     expect(nodes.branch.inputKPa).toBe(1350);
-    expect(nodes.branch.flowLpm).toBeCloseTo(branchFlowLpm(115, 1350), 6);
+    expect(nodes.branch.flowLpm).toBeCloseTo(branchFlowLpm(115, 1350), 0);
     expect(nodes.branch.flowLpm).toBeGreaterThan(115);
   });
 

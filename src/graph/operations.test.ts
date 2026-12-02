@@ -56,7 +56,7 @@ describe("addAppliance", () => {
         id: "pump-0",
         type: "pump",
         position: {x: 0, y: 0},
-        data: {on: false, outletPressureKPa: 700, gates: {"outlet-1": true, "outlet-2": true, "outlet-3": true, "outlet-4": true}},
+        data: {on: false, mode: "manual", outletPressureKPa: 700, gates: {"outlet-1": true, "outlet-2": true, "outlet-3": true, "outlet-4": true}},
         selected: true,
       },
     ]);
@@ -84,6 +84,7 @@ describe("addAppliance", () => {
     expect(result?.graph.nodes[1].type).toBe("pump");
     expect(result?.graph.nodes[1].data).toEqual({
       on: false,
+      mode: "manual",
       outletPressureKPa: 700,
       gates: {"outlet-1": true, "outlet-2": true, "outlet-3": true, "outlet-4": true},
     });

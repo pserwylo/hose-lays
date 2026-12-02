@@ -9,6 +9,7 @@ import {HOSE_LENGTH_METERS} from "./graph/constants.ts";
 import {ReadingsContext, type Readings} from "./graph/readings.ts";
 import {SelectionContext} from "./graph/selection.ts";
 import {solve, toReadings} from "./graph/solver.ts";
+import {hasAutoPump, stepRuntimes, toThrottles, type PumpRuntimes} from "./graph/autoThrottle.ts";
 import {commit, createHistory, redo, undo} from "./graph/history.ts";
 import examples, {type Example} from "./graph/examples";
 import AddMenu from "./components/AddMenu.tsx";
@@ -75,9 +76,38 @@ export default function App() {
     }, true);
   }, [updateGraph]);
 
-  const solution = useMemo(() => solve(graph), [graph]);
+  // Live pump control state, moved by the auto loop below. Empty means every
+  // pump is on its authored setting, which is the manual case.
+  const [runtimes, setRuntimes] = useState<PumpRuntimes>({});
+  const runtimesRef = useRef<PumpRuntimes>({});
+
+  const solution = useMemo(() => solve(graph, toThrottles(runtimes)), [graph, runtimes]);
   const readings = useMemo<Readings>(() => toReadings(graph, solution), [graph, solution]);
   const readingsValue = useMemo(() => ({showTooltips, showDerived, readings}), [showTooltips, showDerived, readings]);
+
+  // Auto pumps drive their throttle toward the operator's target over time. The
+  // loop re-solves each frame and stops once every auto pump has settled, then
+  // re-arms whenever the graph changes (a branch opened, a mode switched).
+  useEffect(() => {
+    if (!hasAutoPump(graph)) {
+      runtimesRef.current = {};
+      setRuntimes({});
+      return;
+    }
+
+    let frame = 0;
+    let previous = performance.now();
+    const tick = (now: number) => {
+      const dtSeconds = Math.min((now - previous) / 1000, 0.1);
+      previous = now;
+      const result = stepRuntimes(graph, runtimesRef.current, dtSeconds);
+      runtimesRef.current = result.runtimes;
+      setRuntimes(result.runtimes);
+      if (result.moving) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [graph]);
 
   // Flow drives the hose animation and the inlet/outlet pressures drive its
   // gradient, so pass the solved values to the edge components without writing
