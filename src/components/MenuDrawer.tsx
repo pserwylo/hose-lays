@@ -72,7 +72,7 @@ export default function MenuDrawer({
                   setPending(example);
                 }}
               >
-                <ListItemText primary={example.label} />
+                <ListItemText primary={example.label} secondary={example.summary} />
               </ListItemButton>
             ))}
           </Collapse>
@@ -99,7 +99,8 @@ export default function MenuDrawer({
       <Dialog open={pending !== null} onClose={() => setPending(null)}>
         <DialogTitle>Start a new hose lay?</DialogTitle>
         <DialogContent>
-          This clears the current lay and loads "{pending?.label}". You can undo it afterwards.
+          This clears the current lay and loads "{pending?.label}
+          {pending?.summary ? ` — ${pending.summary}` : ''}". You can undo it afterwards.
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setPending(null)}>Cancel</Button>

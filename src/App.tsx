@@ -20,7 +20,7 @@ import MenuDrawer from "./components/MenuDrawer.tsx";
 import InfoPanel from "./components/InfoPanel.tsx";
 // import { useHoseForceLayout } from "./graph/springLayout.tsx";
 
-const initialExample = examples.find((example) => example.id === 'basic')!;
+const initialExample = examples.find((example) => example.id === 'hydrantSupply')!;
 
 type AddOperation = (graph: Graph, type: string, index: number) => GraphUpdate | null;
 
