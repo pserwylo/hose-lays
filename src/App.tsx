@@ -1,5 +1,5 @@
 import "./App.css";
-import {useState, useCallback, useRef, useMemo} from 'react';
+import {useState, useCallback, useRef, useMemo, useEffect} from 'react';
 import {Background, BackgroundVariant, ReactFlow, addEdge, useReactFlow, OnNodesChange, OnEdgesChange, OnConnect} from '@xyflow/react';
 import '@xyflow/react/style.css';
 import {edgeTypes, nodeTypes} from "./graph/components";
@@ -10,7 +10,7 @@ import {ReadingsContext, type Readings} from "./graph/readings.ts";
 import {SelectionContext} from "./graph/selection.ts";
 import {solve, toReadings} from "./graph/solver.ts";
 import {commit, createHistory, redo, undo} from "./graph/history.ts";
-import basicExample from "./graph/examples/basicExample.tsx";
+import examples, {type Example} from "./graph/examples";
 import AddMenu from "./components/AddMenu.tsx";
 import HistoryControls from "./components/HistoryControls.tsx";
 import DeleteButton from "./components/DeleteButton.tsx";
@@ -20,16 +20,16 @@ import MenuDrawer from "./components/MenuDrawer.tsx";
 import InfoPanel from "./components/InfoPanel.tsx";
 // import { useHoseForceLayout } from "./graph/springLayout.tsx";
 
-const { nodes: initialNodes, edges: initialEdges } = basicExample;
+const initialExample = examples.find((example) => example.id === 'basic')!;
 
 type AddOperation = (graph: Graph, type: string, index: number) => GraphUpdate | null;
 
 export default function App() {
-  const [history, setHistory] = useState(() => createHistory({ nodes: initialNodes, edges: initialEdges }));
+  const [history, setHistory] = useState(() => createHistory(initialExample.graph));
   const [showTooltips, setShowTooltips] = useState(true);
   const [showDerived, setShowDerived] = useState(false);
   const nextNodeId = useRef(0);
-  const { setCenter, getViewport } = useReactFlow();
+  const { setCenter, getViewport, fitView } = useReactFlow();
 
   const graph = history.present;
 
@@ -41,7 +41,23 @@ export default function App() {
 
   const handleUndo = useCallback(() => setHistory(undo), []);
   const handleRedo = useCallback(() => setHistory(redo), []);
-  const newHoseLay = useCallback(() => updateGraph(() => ({ nodes: [], edges: [] }), true), [updateGraph]);
+  const pendingFitView = useRef(false);
+  const newHoseLay = useCallback(
+    (example: Example) => {
+      pendingFitView.current = true;
+      updateGraph(() => example.graph, true);
+    },
+    [updateGraph]
+  );
+
+  // Replacing the graph swaps in nodes the flow hasn't measured yet, so fit on
+  // the next frame when their dimensions are available.
+  useEffect(() => {
+    if (!pendingFitView.current) return;
+    pendingFitView.current = false;
+    const frame = requestAnimationFrame(() => fitView({ padding: 0.2, duration: 300 }));
+    return () => cancelAnimationFrame(frame);
+  }, [graph, fitView]);
 
   // Drops every selected node and edge, plus any edge left dangling by a
   // removed node, as one undoable edit.

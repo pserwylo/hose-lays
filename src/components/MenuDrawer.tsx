@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {
   Button,
+  Collapse,
   Dialog,
   DialogActions,
   DialogContent,
@@ -14,15 +15,19 @@ import {
 } from '@mui/material';
 import MenuIcon from '@mui/icons-material/Menu';
 import NoteAddIcon from '@mui/icons-material/NoteAdd';
+import ExpandLessIcon from '@mui/icons-material/ExpandLess';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import examples, {type Example} from '../graph/examples';
 
 type MenuDrawerProps = {
-  onNewHoseLay: () => void;
+  onNewHoseLay: (example: Example) => void;
   canNewHoseLay: boolean;
 };
 
 export default function MenuDrawer({ onNewHoseLay, canNewHoseLay }: MenuDrawerProps) {
   const [open, setOpen] = useState(false);
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [pending, setPending] = useState<Example | null>(null);
 
   const buttonSx = { bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider' };
 
@@ -37,28 +42,42 @@ export default function MenuDrawer({ onNewHoseLay, canNewHoseLay }: MenuDrawerPr
         <Stack sx={{width: 260, p: 1}}>
           <ListItemButton
             disabled={!canNewHoseLay}
-            onClick={() => {
-              setOpen(false);
-              setConfirmOpen(true);
-            }}
+            onClick={() => setExpanded((current) => !current)}
           >
             <ListItemIcon>
               <NoteAddIcon />
             </ListItemIcon>
             <ListItemText primary="New hose lay" />
+            {expanded ? <ExpandLessIcon /> : <ExpandMoreIcon />}
           </ListItemButton>
+          <Collapse in={expanded} timeout="auto" unmountOnExit>
+            {examples.map((example) => (
+              <ListItemButton
+                key={example.id}
+                sx={{pl: 4}}
+                onClick={() => {
+                  setOpen(false);
+                  setPending(example);
+                }}
+              >
+                <ListItemText primary={example.label} />
+              </ListItemButton>
+            ))}
+          </Collapse>
         </Stack>
       </Drawer>
-      <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)}>
+      <Dialog open={pending !== null} onClose={() => setPending(null)}>
         <DialogTitle>Start a new hose lay?</DialogTitle>
-        <DialogContent>This clears the current lay. You can undo it afterwards.</DialogContent>
+        <DialogContent>
+          This clears the current lay and loads "{pending?.label}". You can undo it afterwards.
+        </DialogContent>
         <DialogActions>
-          <Button onClick={() => setConfirmOpen(false)}>Cancel</Button>
+          <Button onClick={() => setPending(null)}>Cancel</Button>
           <Button
             color="error"
             onClick={() => {
-              setConfirmOpen(false);
-              onNewHoseLay();
+              if (pending) onNewHoseLay(pending);
+              setPending(null);
             }}
           >
             New hose lay
