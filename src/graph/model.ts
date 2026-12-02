@@ -27,6 +27,9 @@ export type PumpData = {
 
 export type BranchData = {
   open: boolean;
+  // Dial setting: the flow the branch is rated to pass at
+  // BRANCH_RATED_PRESSURE_KPA. Actual flow follows the pressure it receives, so
+  // it is derived by the solver (see `solve` and `branchFlowLpm`), not authored.
   flowLpm: number;
 };
 

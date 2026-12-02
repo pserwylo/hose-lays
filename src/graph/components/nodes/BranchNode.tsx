@@ -14,7 +14,7 @@ const BranchNode = ({id, data}: NodeProps) => {
         nodeId={id}
         authored={[
           {label: 'Branch', value: open ? 'Open' : 'Closed'},
-          {label: 'Flow', value: `${flowLpm} L/min`},
+          {label: 'Dial', value: `${flowLpm} L/min`},
         ]}
       />
     </div>

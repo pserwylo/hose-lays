@@ -16,7 +16,12 @@ export const PUMP_MAX_PRESSURE_KPA = 1400;
 export const PUMP_DEFAULT_PRESSURE_KPA = 700;
 export const BRANCH_DEFAULT_FLOW_LPM = 230;
 export const BRANCH_MAX_FLOW_LPM = 500;
-// Branch flow settings (L/min); "flush" is the fully open nozzle.
+// The pressure a branch's spray pattern is designed for. Its dial setting is the
+// flow it is rated to pass at this pressure; below it, less water and a poorer
+// pattern. See `branchFlowLpm`.
+export const BRANCH_RATED_PRESSURE_KPA = 700;
+// Branch dial settings (L/min rated at BRANCH_RATED_PRESSURE_KPA); "flush" is
+// the fully open nozzle, just the position above 475.
 export const BRANCH_FLOWS = [
   {label: "115", flowLpm: 115},
   {label: "230", flowLpm: 230},
@@ -24,3 +29,12 @@ export const BRANCH_FLOWS = [
   {label: "475", flowLpm: 475},
   {label: "Flush", flowLpm: BRANCH_MAX_FLOW_LPM},
 ];
+
+// A branch is an orifice sized by its dial: the rated flow at the rated
+// pressure fixes its conductance, and the flow then follows the square root of
+// whatever pressure actually arrives (Q = k*sqrt(P)).
+export const branchConductance = (ratedFlowLpm: number): number =>
+  ratedFlowLpm / Math.sqrt(BRANCH_RATED_PRESSURE_KPA);
+
+export const branchFlowLpm = (ratedFlowLpm: number, pressureKPa: number): number =>
+  pressureKPa <= 0 ? 0 : branchConductance(ratedFlowLpm) * Math.sqrt(pressureKPa);

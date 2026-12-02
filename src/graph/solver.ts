@@ -2,6 +2,7 @@ import type {Edge, Node} from "@xyflow/react";
 import type {Graph} from "./operations.ts";
 import {
   BRANCH_DEFAULT_FLOW_LPM,
+  branchFlowLpm,
   HOSE_LENGTH_METERS,
   HYDRANT_STATIC_PRESSURE_KPA,
   PUMP_DEFAULT_PRESSURE_KPA,
@@ -62,8 +63,21 @@ const pushEdge = (map: Map<string, Edge[]>, key: string, edge: Edge) => {
   else map.set(key, [edge]);
 };
 
-// Flow-first solve: open branches set the demand, demand propagates upstream,
-// losses follow from flow, and pressures follow from the losses.
+// Pressure-first solve with a relaxation loop. Open branches no longer fix their
+// flow; instead each is an orifice whose flow follows the pressure it receives
+// (Q = k*sqrt(P)), and that flow feeds back into the friction losses. Branch
+// flow and inlet pressure are therefore mutually dependent, so we seed every
+// open branch at its rated flow and iterate: recompute losses from the current
+// flows, read each branch's resulting inlet pressure, derive its new flow, and
+// repeat until the flows settle. The square-root law is well behaved and this
+// converges in a handful of passes.
+const MAX_ITERATIONS = 40;
+const CONVERGENCE_LPM = 0.01;
+
+// Opens the branch dial at whatever it is rated for; the loop corrects it.
+const seededBranchFlow = (node: Node): number =>
+  (node.data as BranchData).flowLpm ?? BRANCH_DEFAULT_FLOW_LPM;
+
 export const solve = (graph: Graph): Solution => {
   const nodeById = new Map(graph.nodes.map((node) => [node.id, node]));
   const outgoing = new Map<string, Edge[]>();
@@ -73,78 +87,72 @@ export const solve = (graph: Graph): Solution => {
     pushEdge(incoming, edge.target, edge);
   }
 
-  // Flow drawn by a node and everything downstream of it.
-  const demandMemo = new Map<string, number>();
+  // Each open branch's current flow, keyed by node id. Seeded at the dial rating
+  // and refined by the loop below.
+  const branchFlows = new Map<string, number>();
+  for (const node of graph.nodes) {
+    if (node.type === "branch" && (node.data as BranchData).open) {
+      branchFlows.set(node.id, seededBranchFlow(node));
+    }
+  }
+
+  // Flow drawn by a node and everything downstream of it, from the current
+  // branch flows. Branches are leaves that draw their own flow; other nodes sum
+  // whatever their open outlets carry.
   const demandActive = new Set<string>();
   const demand = (id: string): number => {
-    const cached = demandMemo.get(id);
-    if (cached !== undefined) return cached;
     if (demandActive.has(id)) return 0;
+    const node = nodeById.get(id);
+    if (node?.type === "branch") return branchFlows.get(id) ?? 0;
+    if (!node) return 0;
 
     demandActive.add(id);
-    const node = nodeById.get(id);
     let value = 0;
-    if (node?.type === "branch") {
-      const data = node.data as BranchData;
-      value = data.open ? data.flowLpm ?? BRANCH_DEFAULT_FLOW_LPM : 0;
-    } else if (node) {
-      for (const edge of outgoing.get(id) ?? []) {
-        if (outletClosed(node, edge.sourceHandle)) continue;
-        value += demand(edge.target);
-      }
+    for (const edge of outgoing.get(id) ?? []) {
+      if (outletClosed(node, edge.sourceHandle)) continue;
+      value += demand(edge.target);
     }
     demandActive.delete(id);
-
-    demandMemo.set(id, value);
     return value;
   };
 
-  const edgeFlows = new Map<string, number>();
-  const edgeLosses = new Map<string, number>();
-  for (const edge of graph.edges) {
-    const flow = outletClosed(nodeById.get(edge.source), edge.sourceHandle) ? 0 : demand(edge.target);
-    edgeFlows.set(edge.id, flow);
-    edgeLosses.set(edge.id, flow <= 0 ? 0 : frictionLossPer30m(edgeDiameterMm(edge.type), flow) * edgeLengthMeters(edge) / HOSE_LENGTH_METERS);
-  }
+  const edgeFlow = (edge: Edge): number =>
+    outletClosed(nodeById.get(edge.source), edge.sourceHandle) ? 0 : demand(edge.target);
 
-  // A node's intake is the best arriving pressure: the strongest upstream output
-  // minus that hose's loss, floored at zero so a starved run reads 0 not negative.
-  const inputMemo = new Map<string, number | null>();
+  const edgeLoss = (edge: Edge, flow: number): number =>
+    flow <= 0 ? 0 : frictionLossPer30m(edgeDiameterMm(edge.type), flow) * edgeLengthMeters(edge) / HOSE_LENGTH_METERS;
+
+  // Pressures follow from the current flows. A node's intake is the best
+  // arriving pressure: the strongest upstream output minus that hose's loss,
+  // floored at zero so a starved run reads 0 not negative.
   const inputActive = new Set<string>();
   const inputPressure = (id: string): number | null => {
-    if (inputMemo.has(id)) return inputMemo.get(id) ?? null;
     const feeds = incoming.get(id) ?? [];
-    if (feeds.length === 0) {
-      inputMemo.set(id, null);
-      return null;
-    }
+    if (feeds.length === 0) return null;
     if (inputActive.has(id)) return 0;
 
     inputActive.add(id);
     let best: number | null = null;
     for (const edge of feeds) {
-      const arrival = Math.max(0, outputAt(edge.source) - (edgeLosses.get(edge.id) ?? 0));
+      const arrival = Math.max(0, outputAt(edge.source) - edgeLoss(edge, edgeFlow(edge)));
       if (best === null || arrival > best) best = arrival;
     }
     inputActive.delete(id);
-
-    inputMemo.set(id, best);
     return best;
   };
 
-  const outputMemo = new Map<string, number>();
   const outputActive = new Set<string>();
   function outputAt(id: string): number {
-    if (outputMemo.has(id)) return outputMemo.get(id) ?? 0;
     if (outputActive.has(id)) return 0;
+    const node = nodeById.get(id);
+    if (!node) return 0;
 
     outputActive.add(id);
-    const node = nodeById.get(id);
-    let value = 0;
-    if (node?.type === "hydrant") {
+    let value: number;
+    if (node.type === "hydrant") {
       const data = node.data as HydrantData;
       value = data.on ? data.staticPressureKPa ?? HYDRANT_STATIC_PRESSURE_KPA : 0;
-    } else if (node?.type === "pump") {
+    } else if (node.type === "pump") {
       const data = node.data as PumpData;
       // A running pump supplies from its own tank at the throttle setting,
       // regardless of intake; a stopped pump passes its intake through.
@@ -155,9 +163,24 @@ export const solve = (graph: Graph): Solution => {
       value = inputPressure(id) ?? 0;
     }
     outputActive.delete(id);
-
-    outputMemo.set(id, value);
     return value;
+  }
+
+  // Relax the branch flows until they stop moving. Each pass recomputes the
+  // branch's inlet pressure from the current flows, then resizes its flow to the
+  // orifice law at that pressure.
+  for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
+    let largestChange = 0;
+    const next = new Map(branchFlows);
+    for (const [id, flow] of branchFlows) {
+      const data = nodeById.get(id)?.data as BranchData | undefined;
+      const pressure = inputPressure(id) ?? 0;
+      const revised = branchFlowLpm(data?.flowLpm ?? BRANCH_DEFAULT_FLOW_LPM, pressure);
+      next.set(id, revised);
+      largestChange = Math.max(largestChange, Math.abs(revised - flow));
+    }
+    for (const [id, flow] of next) branchFlows.set(id, flow);
+    if (largestChange < CONVERGENCE_LPM) break;
   }
 
   const nodes: Record<string, SolvedNode> = {};
@@ -171,10 +194,8 @@ export const solve = (graph: Graph): Solution => {
 
   const edges: Record<string, SolvedEdge> = {};
   for (const edge of graph.edges) {
-    edges[edge.id] = {
-      flowLpm: edgeFlows.get(edge.id) ?? 0,
-      lossKPa: edgeLosses.get(edge.id) ?? 0,
-    };
+    const flow = edgeFlow(edge);
+    edges[edge.id] = {flowLpm: flow, lossKPa: edgeLoss(edge, flow)};
   }
 
   return {nodes, edges};
@@ -197,7 +218,10 @@ const nodeReading = (node: Node, solved: SolvedNode): Reading[] => {
         {label: "Flow", value: lpm(solved.flowLpm)},
       ];
     case "branch":
-      return [{label: "Inlet pressure", value: kpa(solved.inputKPa)}];
+      return [
+        {label: "Inlet pressure", value: kpa(solved.inputKPa)},
+        {label: "Flow", value: lpm(solved.flowLpm)},
+      ];
     case "gatedY":
       return [
         {label: "Inlet pressure", value: kpa(solved.inputKPa)},

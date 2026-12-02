@@ -210,7 +210,12 @@ export default function InfoPanel({
               label="Branch open"
             />
             <Stack spacing={1}>
-              <Typography variant="body2">Flow rate</Typography>
+              <Stack spacing={0.25}>
+                <Typography variant="body2">Flow rating</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Rated at 700 kPa; actual flow follows the pressure it receives.
+                </Typography>
+              </Stack>
               <ToggleButtonGroup
                 exclusive
                 fullWidth

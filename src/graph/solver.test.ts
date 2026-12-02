@@ -1,6 +1,7 @@
 import {describe, expect, it} from "vitest";
 import type {Edge, Node} from "@xyflow/react";
 import {frictionLossPer30m, solve, toReadings} from "./solver.ts";
+import {branchFlowLpm} from "./constants.ts";
 import type {Graph} from "./operations.ts";
 
 const n = (id: string, type: string, data: Record<string, unknown> = {}): Node =>
@@ -40,11 +41,46 @@ describe("solve", () => {
 
     const {nodes, edges} = solve(graph);
 
-    expect(edges.h1).toEqual({flowLpm: 200, lossKPa: 50});
-    expect(edges.h2).toEqual({flowLpm: 200, lossKPa: 50});
-    expect(nodes.hydrant).toEqual({inputKPa: null, outputKPa: 800, flowLpm: 200});
-    expect(nodes.pump).toEqual({inputKPa: 750, outputKPa: 700, flowLpm: 200});
-    expect(nodes.branch).toEqual({inputKPa: 650, outputKPa: 650, flowLpm: 200});
+    // The branch is rated 200 at 700 kPa but only 650 kPa reaches it, so it
+    // draws less (and draws the whole trunk with it).
+    const flow = branchFlowLpm(200, 650);
+    expect(edges.h1).toEqual({flowLpm: flow, lossKPa: 50});
+    expect(edges.h2).toEqual({flowLpm: flow, lossKPa: 50});
+    expect(nodes.hydrant).toEqual({inputKPa: null, outputKPa: 800, flowLpm: flow});
+    expect(nodes.pump).toEqual({inputKPa: 750, outputKPa: 700, flowLpm: flow});
+    expect(nodes.branch.inputKPa).toBe(650);
+  });
+
+  it("lets a branch draw its rated flow when it receives the rated pressure", () => {
+    const graph: Graph = {
+      nodes: [
+        n("pump", "pump", {on: true, outletPressureKPa: 700}),
+        n("branch", "branch", {open: true, flowLpm: 230}),
+      ],
+      edges: [e("h1", "hose64", "pump", "branch")],
+    };
+
+    // 700 kPa arrives via a 64mm hose at 230 L/min (50 kPa loss), so the
+    // branch draws its rating almost exactly.
+    const {nodes} = solve(graph);
+    expect(nodes.branch.inputKPa).toBe(650);
+    expect(nodes.branch.flowLpm).toBeCloseTo(branchFlowLpm(230, 650), 6);
+  });
+
+  it("passes more than the rated flow when the branch is over-pressured", () => {
+    const graph: Graph = {
+      nodes: [
+        n("pump", "pump", {on: true, outletPressureKPa: 1400}),
+        n("branch", "branch", {open: true, flowLpm: 115}),
+      ],
+      edges: [e("h1", "hose64", "pump", "branch")],
+    };
+
+    // Rated 115 at 700 kPa; at 1350 kPa the orifice passes well over that.
+    const {nodes} = solve(graph);
+    expect(nodes.branch.inputKPa).toBe(1350);
+    expect(nodes.branch.flowLpm).toBeCloseTo(branchFlowLpm(115, 1350), 6);
+    expect(nodes.branch.flowLpm).toBeGreaterThan(115);
   });
 
   it("scales loss by hose length", () => {
@@ -160,9 +196,10 @@ describe("solve", () => {
 
     const {nodes, edges} = solve(graph);
 
+    const flow = branchFlowLpm(100, 650);
     expect(edges.h1).toEqual({flowLpm: 0, lossKPa: 0});
-    expect(edges.h2).toEqual({flowLpm: 100, lossKPa: 50});
-    expect(nodes.pump.flowLpm).toBe(100);
+    expect(edges.h2).toEqual({flowLpm: flow, lossKPa: 50});
+    expect(nodes.pump.flowLpm).toBeCloseTo(flow, 6);
   });
 
   it("leaves pump outlets open when no gate is authored", () => {
@@ -174,7 +211,8 @@ describe("solve", () => {
       edges: [e("h1", "hose64", "pump", "branch", {sourceHandle: "outlet-3"})],
     };
 
-    expect(solve(graph).edges.h1).toEqual({flowLpm: 200, lossKPa: 50});
+    const flow = branchFlowLpm(200, 650);
+    expect(solve(graph).edges.h1).toEqual({flowLpm: flow, lossKPa: 50});
   });
 
   it("treats an open end as a dead end", () => {
@@ -212,26 +250,32 @@ describe("toReadings", () => {
   it("labels a pump's intake, discharge and flow", () => {
     const readings = toReadings(graph, solve(graph));
 
+    const flow = `${Math.round(branchFlowLpm(200, 650))} L/min`;
     expect(readings.pump).toEqual([
       {label: "Inlet pressure", value: "750 kPa"},
       {label: "Outlet pressure", value: "700 kPa"},
-      {label: "Flow", value: "200 L/min"},
+      {label: "Flow", value: flow},
     ]);
   });
 
   it("labels a hose's flow and friction loss", () => {
     const readings = toReadings(graph, solve(graph));
 
+    const flow = `${Math.round(branchFlowLpm(200, 650))} L/min`;
     expect(readings.h1).toEqual([
-      {label: "Flow", value: "200 L/min"},
+      {label: "Flow", value: flow},
       {label: "Friction loss", value: "50 kPa"},
     ]);
   });
 
-  it("shows only nozzle pressure on a branch, since flow is the authored setting", () => {
+  it("shows a branch's nozzle pressure and the flow it actually draws", () => {
     const readings = toReadings(graph, solve(graph));
 
-    expect(readings.branch).toEqual([{label: "Inlet pressure", value: "650 kPa"}]);
+    const flow = `${Math.round(branchFlowLpm(200, 650))} L/min`;
+    expect(readings.branch).toEqual([
+      {label: "Inlet pressure", value: "650 kPa"},
+      {label: "Flow", value: flow},
+    ]);
   });
 
   it("shows a dash for a pump with no supply", () => {
