@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react';
+import {useRef} from 'react';
 import {Button, IconButton, ListItemIcon, Menu, MenuItem, useMediaQuery} from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import {assetUrl} from '../assets.ts';
@@ -19,70 +19,94 @@ const addableHoses = [
 type AddMenuProps = {
   onAddNode: (type: string) => void;
   onAddHose: (type: string) => void;
+  expanded: boolean;
+  onExpandedChange: (expanded: boolean) => void;
 };
 
-export default function AddMenu({ onAddNode, onAddHose }: AddMenuProps) {
+export default function AddMenu({ onAddNode, onAddHose, expanded, onExpandedChange }: AddMenuProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const showInlineButtons = useMediaQuery('(min-width: 600px)');
-
-  useEffect(() => {
-    setMenuAnchor(buttonRef.current);
-  }, []);
 
   return (
     <div className="add-nodes">
       {showInlineButtons ? (
         <>
-          {addableNodes.map((node) => (
-            <Button
-              key={node.type}
-              variant="contained"
-              startIcon={node.icon}
-              onClick={() => onAddNode(node.type)}
-            >
-              {node.name}
-            </Button>
-          ))}
-          {addableHoses.map((hose) => (
-            <Button
-              key={hose.type}
-              variant="contained"
-              startIcon={hose.icon}
-              onClick={() => onAddHose(hose.type)}
-            >
-              {hose.name}
-            </Button>
-          ))}
+          {expanded &&
+            addableNodes.map((node) => (
+              <Button
+                key={node.type}
+                variant="contained"
+                startIcon={node.icon}
+                onClick={() => onAddNode(node.type)}
+              >
+                {node.name}
+              </Button>
+            ))}
+          {expanded &&
+            addableHoses.map((hose) => (
+              <Button
+                key={hose.type}
+                variant="contained"
+                startIcon={hose.icon}
+                onClick={() => onAddHose(hose.type)}
+              >
+                {hose.name}
+              </Button>
+            ))}
+          <IconButton
+            ref={buttonRef}
+            aria-label={expanded ? 'Close add menu' : 'Add node'}
+            onClick={() => onExpandedChange(!expanded)}
+            sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider' }}
+          >
+            <AddIcon
+              sx={{
+                transform: expanded ? 'rotate(45deg)' : 'none',
+                transition: 'transform 150ms ease',
+              }}
+            />
+          </IconButton>
         </>
       ) : (
         <>
           <IconButton
             ref={buttonRef}
-            aria-label={menuAnchor ? 'Close add menu' : 'Add node'}
-            onClick={() => setMenuAnchor(menuAnchor ? null : buttonRef.current)}
+            aria-label={expanded ? 'Close add menu' : 'Add node'}
+            onClick={() => onExpandedChange(!expanded)}
             sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider' }}
           >
             <AddIcon
               sx={{
-                transform: menuAnchor ? 'rotate(45deg)' : 'none',
+                transform: expanded ? 'rotate(45deg)' : 'none',
                 transition: 'transform 150ms ease',
               }}
             />
           </IconButton>
           <Menu
-            anchorEl={menuAnchor}
-            open={Boolean(menuAnchor)}
-            onClose={() => setMenuAnchor(null)}
+            anchorEl={buttonRef.current}
+            open={expanded}
+            onClose={() => onExpandedChange(false)}
           >
             {addableNodes.map((node) => (
-              <MenuItem key={node.type} onClick={() => onAddNode(node.type)}>
+              <MenuItem
+                key={node.type}
+                onClick={() => {
+                  onAddNode(node.type);
+                  onExpandedChange(false);
+                }}
+              >
                 <ListItemIcon>{node.icon}</ListItemIcon>
                 {node.name}
               </MenuItem>
             ))}
             {addableHoses.map((hose) => (
-              <MenuItem key={hose.type} onClick={() => onAddHose(hose.type)}>
+              <MenuItem
+                key={hose.type}
+                onClick={() => {
+                  onAddHose(hose.type);
+                  onExpandedChange(false);
+                }}
+              >
                 <ListItemIcon>{hose.icon}</ListItemIcon>
                 {hose.name}
               </MenuItem>

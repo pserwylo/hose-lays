@@ -28,6 +28,7 @@ export default function App() {
   const [history, setHistory] = useState(() => createHistory(initialExample.graph));
   const [showTooltips, setShowTooltips] = useState(true);
   const [showDerived, setShowDerived] = useState(true);
+  const [addMenuExpanded, setAddMenuExpanded] = useState(false);
   const nextNodeId = useRef(0);
   const { setCenter, getViewport, fitView } = useReactFlow();
 
@@ -46,6 +47,7 @@ export default function App() {
     (example: Example) => {
       pendingFitView.current = true;
       updateGraph(() => example.graph, true);
+      setAddMenuExpanded(example.id === 'empty');
     },
     [updateGraph]
   );
@@ -198,7 +200,12 @@ export default function App() {
             onDelete={deleteSelection}
             canDelete={graph.nodes.some((node) => node.selected) || graph.edges.some((edge) => edge.selected)}
           />
-          <AddMenu onAddNode={handleAddNode} onAddHose={handleAddHose} />
+          <AddMenu
+            onAddNode={handleAddNode}
+            onAddHose={handleAddHose}
+            expanded={addMenuExpanded}
+            onExpandedChange={setAddMenuExpanded}
+          />
         </div>
         <MenuDrawer
           onNewHoseLay={newHoseLay}
