@@ -28,23 +28,27 @@ export const PUMP_AUTO_RATE_KPA_PER_SECOND = 250;
 export const PUMP_AUTO_LAG_SECONDS = 0.4;
 export const BRANCH_DEFAULT_FLOW_LPM = 230;
 export const BRANCH_MAX_FLOW_LPM = 500;
-// Friction loss per 30m, as anchors from the rules of thumb in AGENTS.md. The
-// loss is taken to vary smoothly between them rather than jumping at each
-// bracket, so a pressure-driven branch has a single operating point instead of
-// flip-flopping across a step. The loss holds at the first anchor below its flow
-// (matching "0-250 LPM: 100 kPa") and extrapolates along the final segment
-// above the last, so more flow always costs more. 25mm borrows the narrow
-// anchors (AGENTS.md treats it the same as 38mm).
-export type FrictionAnchor = {flowLpm: number; lossKPa: number};
-export const FRICTION_ANCHORS: Record<"narrow" | "wide", FrictionAnchor[]> = {
+// The rules of thumb a firefighter works in their head: a loss per 30m for a
+// band of flows. Shown as-is in the rule-of-thumb panel so the mental
+// arithmetic can be checked against the solver. 25mm borrows the 38mm bands
+// (AGENTS.md treats them the same).
+export type FrictionBracket = {upToLpm: number; lossPer30mKPa: number};
+export const FRICTION_BRACKETS: Record<"narrow" | "wide", FrictionBracket[]> = {
   narrow: [
-    {flowLpm: 250, lossKPa: 100},
-    {flowLpm: 500, lossKPa: 250},
+    {upToLpm: 250, lossPer30mKPa: 100},
+    {upToLpm: 500, lossPer30mKPa: 250},
   ],
   wide: [
-    {flowLpm: 500, lossKPa: 50},
-    {flowLpm: 1000, lossKPa: 100},
+    {upToLpm: 500, lossPer30mKPa: 50},
+    {upToLpm: 1000, lossPer30mKPa: 100},
   ],
+};
+// The smooth curve is anchored on the bracket ceilings, so the rule-of-thumb
+// panel and the solver never drift apart. See `frictionLossPer30m`.
+export type FrictionAnchor = {flowLpm: number; lossKPa: number};
+export const FRICTION_ANCHORS: Record<"narrow" | "wide", FrictionAnchor[]> = {
+  narrow: FRICTION_BRACKETS.narrow.map((bracket) => ({flowLpm: bracket.upToLpm, lossKPa: bracket.lossPer30mKPa})),
+  wide: FRICTION_BRACKETS.wide.map((bracket) => ({flowLpm: bracket.upToLpm, lossKPa: bracket.lossPer30mKPa})),
 };
 // The pressure a branch's spray pattern is designed for. Its dial setting is the
 // flow it is rated to pass at this pressure; below it, less water and a poorer

@@ -1,6 +1,7 @@
 import {useEffect, useState, type ReactNode} from 'react';
 import type {Edge, Node} from '@xyflow/react';
 import {
+  Chip,
   Divider,
   FormControlLabel,
   IconButton,
@@ -18,6 +19,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import {nodePorts} from '../graph/components/nodes/ports.ts';
 import {BRANCH_FLOWS, HYDRANT_SUPPLIES, PUMP_MAX_PRESSURE_KPA} from '../graph/constants.ts';
 import type {BranchData, GatedYData, HydrantData, PumpData} from '../graph/model.ts';
+import type {RuleOfThumb} from '../graph/ruleOfThumb.ts';
 
 const nodeLabels: Record<string, string> = {
   hydrant: 'Hydrant',
@@ -89,9 +91,57 @@ const SliderRow = ({
   </Stack>
 );
 
+// The mental arithmetic a firefighter does, beside what the solver produced, so
+// the gap is visible: the rule is usually conservative, but past the top bracket
+// it can undersell the real loss.
+const RuleOfThumbBlock = ({rule}: {rule: RuleOfThumb}) => {
+  const verdict = {
+    conservative: {label: 'Conservative', color: 'success' as const},
+    accurate: {label: 'About right', color: 'default' as const},
+    optimistic: {label: 'Optimistic', color: 'warning' as const},
+  }[rule.comparison];
+
+  return (
+    <Stack spacing={1} sx={{pt: 1, borderTop: 1, borderColor: 'divider'}}>
+      <Stack direction="row" spacing={1} sx={{alignItems: 'center', justifyContent: 'space-between'}}>
+        <Typography variant="body2">Rule of thumb</Typography>
+        <Chip size="small" color={verdict.color} label={verdict.label} />
+      </Stack>
+      <Stack spacing={0.25}>
+        {rule.bands.map((band) => (
+          <Stack
+            key={band.sizeLabel}
+            direction="row"
+            spacing={1.5}
+            sx={{justifyContent: 'space-between'}}
+          >
+            <Typography variant="caption" color="text.secondary">
+              {band.sizeLabel}: {band.lengths} × {band.perLengthKPa} kPa
+            </Typography>
+            <Typography variant="caption">{band.totalKPa} kPa</Typography>
+          </Stack>
+        ))}
+        <Stack direction="row" spacing={1.5} sx={{justifyContent: 'space-between'}}>
+          <Typography variant="caption" color="text.secondary">
+            Rule total
+          </Typography>
+          <Typography variant="caption">{rule.totalKPa} kPa</Typography>
+        </Stack>
+        <Stack direction="row" spacing={1.5} sx={{justifyContent: 'space-between'}}>
+          <Typography variant="caption" color="text.secondary">
+            This simulation
+          </Typography>
+          <Typography variant="caption">{rule.actualKPa} kPa</Typography>
+        </Stack>
+      </Stack>
+    </Stack>
+  );
+};
+
 type InfoPanelProps = {
   node: Node | undefined;
   edge: Edge | undefined;
+  ruleOfThumb: RuleOfThumb | null;
   onUpdateNodeData: (id: string, patch: Record<string, unknown>) => void;
   onUpdateEdgeType: (id: string, type: string) => void;
   onDeselect: () => void;
@@ -100,6 +150,7 @@ type InfoPanelProps = {
 export default function InfoPanel({
   node,
   edge,
+  ruleOfThumb,
   onUpdateNodeData,
   onUpdateEdgeType,
   onDeselect,
@@ -368,6 +419,7 @@ export default function InfoPanel({
       <Divider />
       <Stack spacing={2} sx={{p: 1.5, overflowY: 'auto', flex: 1, minHeight: 0}}>
         {controls}
+        {ruleOfThumb && <RuleOfThumbBlock rule={ruleOfThumb} />}
       </Stack>
     </Paper>
   );

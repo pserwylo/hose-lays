@@ -10,6 +10,7 @@ import {ReadingsContext, type Readings} from "./graph/readings.ts";
 import {SelectionContext} from "./graph/selection.ts";
 import {solve, toReadings} from "./graph/solver.ts";
 import {hasAutoPump, stepRuntimes, toThrottles, type PumpRuntimes} from "./graph/autoThrottle.ts";
+import {ruleOfThumbFor} from "./graph/ruleOfThumb.ts";
 import {commit, createHistory, redo, undo} from "./graph/history.ts";
 import examples, {type Example} from "./graph/examples";
 import AddMenu from "./components/AddMenu.tsx";
@@ -203,6 +204,12 @@ export default function App() {
   const selectedNode = graph.nodes.find((node) => node.selected);
   const selectedEdge = graph.edges.find((edge) => edge.selected);
 
+  // The back-of-the-envelope figure beside the solver's, for the selection.
+  const ruleOfThumb = useMemo(
+    () => ruleOfThumbFor(graph, solution, {edge: selectedEdge, node: selectedNode}),
+    [graph, solution, selectedEdge, selectedNode]
+  );
+
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
       <ReadingsContext.Provider value={readingsValue}>
@@ -265,6 +272,7 @@ export default function App() {
         <InfoPanel
           node={selectedNode}
           edge={selectedEdge}
+          ruleOfThumb={ruleOfThumb}
           onUpdateNodeData={updateNodeData}
           onUpdateEdgeType={updateEdgeType}
           onDeselect={deselectAll}
