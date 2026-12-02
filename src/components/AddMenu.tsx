@@ -19,11 +19,20 @@ const addableHoses = [
 type AddMenuProps = {
   onAddNode: (type: string) => void;
   onAddHose: (type: string) => void;
+  canAddNode: (type: string) => boolean;
+  canAddHose: () => boolean;
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
 };
 
-export default function AddMenu({ onAddNode, onAddHose, expanded, onExpandedChange }: AddMenuProps) {
+export default function AddMenu({
+  onAddNode,
+  onAddHose,
+  canAddNode,
+  canAddHose,
+  expanded,
+  onExpandedChange,
+}: AddMenuProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const showInlineButtons = useMediaQuery('(min-width: 600px)');
 
@@ -37,6 +46,7 @@ export default function AddMenu({ onAddNode, onAddHose, expanded, onExpandedChan
                 key={node.type}
                 variant="contained"
                 startIcon={node.icon}
+                disabled={!canAddNode(node.type)}
                 onClick={() => onAddNode(node.type)}
               >
                 {node.name}
@@ -48,6 +58,7 @@ export default function AddMenu({ onAddNode, onAddHose, expanded, onExpandedChan
                 key={hose.type}
                 variant="contained"
                 startIcon={hose.icon}
+                disabled={!canAddHose()}
                 onClick={() => onAddHose(hose.type)}
               >
                 {hose.name}
@@ -90,6 +101,7 @@ export default function AddMenu({ onAddNode, onAddHose, expanded, onExpandedChan
             {addableNodes.map((node) => (
               <MenuItem
                 key={node.type}
+                disabled={!canAddNode(node.type)}
                 onClick={() => {
                   onAddNode(node.type);
                   onExpandedChange(false);
@@ -102,6 +114,7 @@ export default function AddMenu({ onAddNode, onAddHose, expanded, onExpandedChan
             {addableHoses.map((hose) => (
               <MenuItem
                 key={hose.type}
+                disabled={!canAddHose()}
                 onClick={() => {
                   onAddHose(hose.type);
                   onExpandedChange(false);

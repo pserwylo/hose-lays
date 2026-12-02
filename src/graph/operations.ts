@@ -41,15 +41,19 @@ const resolveAnchor = ({nodes, edges}: Graph): Node | null => {
   return target?.type === 'openEnd' ? target : null;
 };
 
-// Bootstraps a hydrant on a blank canvas, morphs the anchor's open end into the
-// requested appliance, or appends the appliance to a real appliance anchor and
-// connects it with a 64mm hose. Returns null when the anchor cannot take the
-// appliance.
+// Appliances that supply their own water, so they can seed a lay on a blank
+// canvas without an upstream anchor.
+const BOOTSTRAP_TYPES = new Set(['hydrant', 'pump']);
+
+// Bootstraps a water source (hydrant or pump) on a blank canvas, morphs the
+// anchor's open end into the requested appliance, or appends the appliance to a
+// real appliance anchor and connects it with a 64mm hose. Returns null when the
+// anchor cannot take the appliance.
 export const addAppliance = (graph: Graph, type: string, index: number): GraphUpdate | null => {
   const anchor = resolveAnchor(graph);
 
   if (!anchor) {
-    if (type !== 'hydrant') return null;
+    if (!BOOTSTRAP_TYPES.has(type)) return null;
 
     const cleared = clearSelection(graph);
     return {
@@ -114,29 +118,89 @@ export const addAppliance = (graph: Graph, type: string, index: number): GraphUp
   };
 };
 
-// A selected hose that already ends at a real appliance extends at that seam:
-// the hose is retargeted onto a new coupling spliced in above the appliance's
-// inlet, a fresh hose runs from the coupling into the appliance, and the
-// appliance shifts one hose length downstream. Returns null when the selection
-// is not such a hose.
+// Whether `addAppliance` would succeed for the current selection. Mirrors the
+// guards below so the UI can disable adds that would be no-ops: a blank canvas
+// takes a water source (hydrant or pump), an open end morphs into any appliance
+// with an inlet, and a real appliance appends any appliance with an inlet while
+// it has a free outlet.
+export const canAddAppliance = (graph: Graph, type: string): boolean => {
+  const anchor = resolveAnchor(graph);
+  if (!anchor) return BOOTSTRAP_TYPES.has(type);
+  if (firstInlet(type) === undefined) return false;
+  if (anchor.type === 'openEnd') return true;
+
+  return isAppliance(anchor) && getFreeOutlet(anchor, graph.edges) !== undefined;
+};
+
+// Every node reachable downstream of `startId` by following hose edges, grouped
+// so the whole run can be shifted together when a coupling is spliced in.
+const downstreamNodeIds = (graph: Graph, startId: string): Set<string> => {
+  const reached = new Set<string>();
+  const queue = [startId];
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    if (reached.has(current)) continue;
+    reached.add(current);
+    for (const edge of graph.edges) {
+      if (edge.source === current && !reached.has(edge.target)) queue.push(edge.target);
+    }
+  }
+  return reached;
+};
+
+// A run ends at a real appliance when, following couplings downstream from the
+// selected hose's target, we reach an appliance with an inlet.
+const runsToAppliance = (graph: Graph, startId: string): boolean => {
+  for (const id of downstreamNodeIds(graph, startId)) {
+    const node = graph.nodes.find((candidate) => candidate.id === id);
+    if (node && isAppliance(node) && firstInlet(node.type ?? '') !== undefined) return true;
+  }
+  return false;
+};
+
+// Whether `addHose` would succeed for the current selection: an open end, a real
+// appliance with a free outlet, or a selected hose (which either extends the run
+// from a dangling open end or splices a coupling into a run that reaches an
+// appliance downstream).
+export const canAddHose = (graph: Graph): boolean => {
+  const anchor = resolveAnchor(graph);
+  if (!anchor) {
+    const edge = graph.edges.find((candidate) => candidate.selected);
+    const target = edge && graph.nodes.find((node) => node.id === edge.target);
+    return Boolean(edge && target && runsToAppliance(graph, target.id));
+  }
+
+  if (anchor.type === 'openEnd') return true;
+  return getFreeOutlet(anchor, graph.edges) !== undefined;
+};
+
+// A selected hose that sits upstream of an appliance splices at its downstream
+// end: the hose is retargeted onto a new coupling, everything from that seam
+// downstream shifts one hose length, and a fresh hose runs from the coupling
+// into the node the hose used to feed. Works for any hose in the run, so a
+// Hydrant -> 64 -> 64 -> 64 -> pump lay can extend any of its three hoses.
+// Returns null when the selection is not such a hose.
 const extendAtAppliance = (graph: Graph, type: string, index: number): GraphUpdate | null => {
   const edge = graph.edges.find((candidate) => candidate.selected);
-  const appliance = edge && graph.nodes.find((node) => node.id === edge.target);
-  if (!edge || !appliance || !isAppliance(appliance) || firstInlet(appliance.type ?? '') === undefined) {
+  const target = edge && graph.nodes.find((node) => node.id === edge.target);
+  if (!edge || !target || !runsToAppliance(graph, target.id)) {
     return null;
   }
 
   const cleared = clearSelection(graph);
   const coupling = `coupling-${index}`;
-  const position = {...appliance.position};
+  const position = {...target.position};
   const downstream = {
-    x: appliance.position.x,
-    y: appliance.position.y + HOSE_LENGTH_METERS * PIXELS_PER_METER,
+    x: target.position.x,
+    y: target.position.y + HOSE_LENGTH_METERS * PIXELS_PER_METER,
   };
+  const shifted = downstreamNodeIds(graph, target.id);
   return {
     graph: {
       nodes: [
-        ...cleared.nodes.map((node) => (node.id === appliance.id ? {...node, position: downstream} : node)),
+        ...cleared.nodes.map((node) =>
+          shifted.has(node.id) ? {...node, position: {...node.position, y: node.position.y + HOSE_LENGTH_METERS * PIXELS_PER_METER}} : node
+        ),
         {id: coupling, type: 'coupling', position, data: defaultNodeData('coupling')},
       ],
       edges: [
@@ -148,7 +212,7 @@ const extendAtAppliance = (graph: Graph, type: string, index: number): GraphUpda
           type,
           source: coupling,
           sourceHandle: null,
-          target: appliance.id,
+          target: target.id,
           targetHandle: edge.targetHandle ?? null,
           data: {lengthMeters: HOSE_LENGTH_METERS},
           selected: true,

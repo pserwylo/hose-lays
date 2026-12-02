@@ -3,7 +3,7 @@ import {useState, useCallback, useRef, useMemo, useEffect} from 'react';
 import {Background, BackgroundVariant, ReactFlow, addEdge, useReactFlow, OnNodesChange, OnEdgesChange, OnConnect} from '@xyflow/react';
 import '@xyflow/react/style.css';
 import {edgeTypes, nodeTypes} from "./graph/components";
-import {addAppliance, addHose} from "./graph/operations.ts";
+import {addAppliance, addHose, canAddAppliance, canAddHose} from "./graph/operations.ts";
 import type {Graph, GraphUpdate} from "./graph/operations.ts";
 import {HOSE_LENGTH_METERS} from "./graph/constants.ts";
 import {ReadingsContext, type Readings} from "./graph/readings.ts";
@@ -130,6 +130,16 @@ export default function App() {
   const handleAddNode = useCallback((type: string) => applyAdd(addAppliance, type), [applyAdd]);
   const handleAddHose = useCallback((type: string) => applyAdd(addHose, type), [applyAdd]);
 
+  // Which add buttons make sense for the current selection, so the menu can grey
+  // out adds that the operations would refuse.
+  const canAdd = useMemo(
+    () => ({
+      node: (type: string) => canAddAppliance(graph, type),
+      hose: () => canAddHose(graph),
+    }),
+    [graph]
+  );
+
   const updateNodeData = useCallback((id: string, patch: Record<string, unknown>) => {
     updateGraph((snapshot) => ({
       ...snapshot,
@@ -203,6 +213,8 @@ export default function App() {
           <AddMenu
             onAddNode={handleAddNode}
             onAddHose={handleAddHose}
+            canAddNode={canAdd.node}
+            canAddHose={canAdd.hose}
             expanded={addMenuExpanded}
             onExpandedChange={setAddMenuExpanded}
           />

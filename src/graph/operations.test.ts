@@ -1,8 +1,28 @@
 import {describe, expect, it} from "vitest";
-import {addAppliance, addHose} from "./operations.ts";
+import {addAppliance, addHose, canAddAppliance, canAddHose} from "./operations.ts";
 import type {Graph} from "./operations.ts";
 
 const emptyGraph: Graph = {nodes: [], edges: []};
+
+const selectEdge = (graph: Graph, id: string): Graph => ({
+  nodes: graph.nodes.map((node) => ({...node, selected: false})),
+  edges: graph.edges.map((edge) => ({...edge, selected: edge.id === id})),
+});
+
+// hydrant-0 -64-> coupling-1 -64-> coupling-2 -64-> pump-3, with one hose selected.
+const relayLay = (selectedHose: string): Graph => ({
+  nodes: [
+    {id: "hydrant-0", type: "hydrant", position: {x: 0, y: 0}, data: {}},
+    {id: "coupling-1", type: "coupling", position: {x: 0, y: 120}, data: {}},
+    {id: "coupling-2", type: "coupling", position: {x: 0, y: 240}, data: {}},
+    {id: "pump-3", type: "pump", position: {x: 0, y: 360}, data: {}},
+  ],
+  edges: [
+    {id: "hose64-1", type: "hose64", source: "hydrant-0", sourceHandle: "outlet-1", target: "coupling-1", targetHandle: null, selected: selectedHose === "hose64-1"},
+    {id: "hose64-2", type: "hose64", source: "coupling-1", sourceHandle: null, target: "coupling-2", targetHandle: null, selected: selectedHose === "hose64-2"},
+    {id: "hose64-3", type: "hose64", source: "coupling-2", sourceHandle: null, target: "pump-3", targetHandle: "inlet-1", selected: selectedHose === "hose64-3"},
+  ],
+});
 
 // hydrant-0 --hose64-1--> openEnd-1, with the hose selected.
 const layFirstHose = (): Graph => {
@@ -28,8 +48,15 @@ describe("addAppliance", () => {
     expect(result?.graph.edges).toEqual([]);
   });
 
-  it("refuses to append a non-hydrant appliance on a blank canvas", () => {
-    expect(addAppliance(emptyGraph, "pump", 0)).toBeNull();
+  it("bootstraps a pump on a blank canvas, since it carries its own water", () => {
+    const result = addAppliance(emptyGraph, "pump", 0);
+
+    expect(result?.graph.nodes).toEqual([
+      {id: "pump-0", type: "pump", position: {x: 0, y: 0}, data: {on: false, outletPressureKPa: 700}, selected: true},
+    ]);
+  });
+
+  it("refuses to append a downstream-only appliance on a blank canvas", () => {
     expect(addAppliance(emptyGraph, "gatedY", 0)).toBeNull();
     expect(addAppliance(emptyGraph, "branch", 0)).toBeNull();
   });
@@ -292,5 +319,195 @@ describe("addHose", () => {
 
     expect(result?.graph.edges[1]).toMatchObject({source: "coupling-2", target: "pump-1", targetHandle: "inlet-1"});
     expect(result?.graph.nodes[1].position).toEqual({x: 0, y: 240});
+  });
+
+  it("splices a coupling into the first hose of a relay run and shifts the rest downstream", () => {
+    const result = addHose(relayLay("hose64-1"), "hose64", 4);
+
+    expect(result?.graph.nodes.map((node) => [node.id, node.position.y])).toEqual([
+      ["hydrant-0", 0],
+      ["coupling-1", 240],
+      ["coupling-2", 360],
+      ["pump-3", 480],
+      ["coupling-4", 120],
+    ]);
+    // The selected hose now feeds the new coupling; a fresh hose continues the run.
+    expect(result?.graph.edges.find((edge) => edge.id === "hose64-1")).toMatchObject({
+      source: "hydrant-0", target: "coupling-4", targetHandle: null, selected: false,
+    });
+    expect(result?.graph.edges.find((edge) => edge.id === "hose64-4")).toMatchObject({
+      source: "coupling-4", sourceHandle: null, target: "coupling-1", targetHandle: null, selected: true,
+    });
+  });
+
+  it("splices a coupling into a middle hose without disturbing the hose upstream", () => {
+    const result = addHose(relayLay("hose64-2"), "hose64", 4);
+
+    expect(result?.graph.nodes.map((node) => [node.id, node.position.y])).toEqual([
+      ["hydrant-0", 0],
+      ["coupling-1", 120],
+      ["coupling-2", 360],
+      ["pump-3", 480],
+      ["coupling-4", 240],
+    ]);
+    // The upstream hose is untouched.
+    expect(result?.graph.edges.find((edge) => edge.id === "hose64-1")).toMatchObject({target: "coupling-1"});
+    expect(result?.graph.edges.find((edge) => edge.id === "hose64-2")).toMatchObject({target: "coupling-4"});
+    expect(result?.graph.edges.find((edge) => edge.id === "hose64-4")).toMatchObject({source: "coupling-4", target: "coupling-2"});
+  });
+
+  it("splices the last hose of a relay run at the appliance inlet", () => {
+    const result = addHose(relayLay("hose64-3"), "hose64", 4);
+
+    expect(result?.graph.edges.find((edge) => edge.id === "hose64-3")).toMatchObject({target: "coupling-4"});
+    expect(result?.graph.edges.find((edge) => edge.id === "hose64-4")).toMatchObject({
+      source: "coupling-4", target: "pump-3", targetHandle: "inlet-1",
+    });
+  });
+
+  it("shifts the whole downstream subtree when splicing before a branch point", () => {
+    const graph: Graph = {
+      nodes: [
+        {id: "pump-0", type: "pump", position: {x: 0, y: 0}, data: {}},
+        {id: "gatedY-1", type: "gatedY", position: {x: 0, y: 120}, data: {}},
+        {id: "branch-2", type: "branch", position: {x: -20, y: 240}, data: {}},
+        {id: "branch-3", type: "branch", position: {x: 20, y: 240}, data: {}},
+      ],
+      edges: [
+        {id: "hose64-1", type: "hose64", source: "pump-0", sourceHandle: "outlet-1", target: "gatedY-1", targetHandle: "inlet", selected: true},
+        {id: "hose64-2", type: "hose64", source: "gatedY-1", sourceHandle: "outlet-1", target: "branch-2", targetHandle: null, selected: false},
+        {id: "hose64-3", type: "hose64", source: "gatedY-1", sourceHandle: "outlet-2", target: "branch-3", targetHandle: null, selected: false},
+      ],
+    };
+
+    const result = addHose(graph, "hose64", 4);
+
+    // The gated Y and both branches shift down together, preserving their layout.
+    expect(result?.graph.nodes.map((node) => [node.id, node.position])).toEqual([
+      ["pump-0", {x: 0, y: 0}],
+      ["gatedY-1", {x: 0, y: 240}],
+      ["branch-2", {x: -20, y: 360}],
+      ["branch-3", {x: 20, y: 360}],
+      ["coupling-4", {x: 0, y: 120}],
+    ]);
+  });
+
+  it("does not splice a hose whose run never reaches an appliance", () => {
+    const dangling: Graph = {
+      nodes: [
+        {id: "hydrant-0", type: "hydrant", position: {x: 0, y: 0}, data: {}},
+        {id: "coupling-1", type: "coupling", position: {x: 0, y: 120}, data: {}},
+      ],
+      edges: [
+        {id: "hose64-1", type: "hose64", source: "hydrant-0", sourceHandle: "outlet-1", target: "coupling-1", targetHandle: null, selected: true},
+      ],
+    };
+
+    expect(addHose(dangling, "hose64", 2)).toBeNull();
+    expect(canAddHose(dangling)).toBe(false);
+  });
+});
+
+describe("canAddAppliance", () => {
+  it("offers the water sources (hydrant and pump) on a blank canvas", () => {
+    expect(canAddAppliance(emptyGraph, "hydrant")).toBe(true);
+    expect(canAddAppliance(emptyGraph, "pump")).toBe(true);
+    expect(canAddAppliance(emptyGraph, "gatedY")).toBe(false);
+    expect(canAddAppliance(emptyGraph, "branch")).toBe(false);
+  });
+
+  it("offers any appliance with an inlet when a pump is selected, but not a hydrant", () => {
+    const hydrant = addAppliance(emptyGraph, "hydrant", 0)!.graph;
+    const withPump = selectNode(addAppliance(hydrant, "pump", 1)!.graph, "pump-1");
+
+    expect(canAddAppliance(withPump, "pump")).toBe(true);
+    expect(canAddAppliance(withPump, "gatedY")).toBe(true);
+    expect(canAddAppliance(withPump, "branch")).toBe(true);
+    expect(canAddAppliance(withPump, "hydrant")).toBe(false);
+  });
+
+  it("offers nothing when a branch is selected", () => {
+    const hydrant = addAppliance(emptyGraph, "hydrant", 0)!.graph;
+    const withBranch = selectNode(addAppliance(hydrant, "branch", 1)!.graph, "branch-1");
+
+    expect(canAddAppliance(withBranch, "pump")).toBe(false);
+    expect(canAddAppliance(withBranch, "gatedY")).toBe(false);
+    expect(canAddAppliance(withBranch, "branch")).toBe(false);
+  });
+
+  it("offers every inlet appliance when an open end is selected", () => {
+    const withOpenEnd = selectNode(layFirstHose(), "openEnd-1");
+
+    expect(canAddAppliance(withOpenEnd, "pump")).toBe(true);
+    expect(canAddAppliance(withOpenEnd, "gatedY")).toBe(true);
+    expect(canAddAppliance(withOpenEnd, "branch")).toBe(true);
+    expect(canAddAppliance(withOpenEnd, "hydrant")).toBe(false);
+  });
+
+  it("stops offering appliances once the anchor has no free outlet", () => {
+    const full: Graph = {
+      nodes: [{id: "gatedY-0", type: "gatedY", position: {x: 0, y: 0}, data: {}, selected: true}],
+      edges: [
+        {id: "hose64-1", type: "hose64", source: "gatedY-0", sourceHandle: "outlet-1", target: "openEnd-1", targetHandle: null},
+        {id: "hose64-2", type: "hose64", source: "gatedY-0", sourceHandle: "outlet-2", target: "openEnd-2", targetHandle: null},
+      ],
+    };
+
+    expect(canAddAppliance(full, "pump")).toBe(false);
+  });
+});
+
+describe("canAddHose", () => {
+  it("offers no hose without a selection", () => {
+    expect(canAddHose(emptyGraph)).toBe(false);
+  });
+
+  it("offers a hose from an appliance that has a free outlet", () => {
+    const hydrant = addAppliance(emptyGraph, "hydrant", 0)!.graph;
+
+    expect(canAddHose(selectNode(hydrant, "hydrant-0"))).toBe(true);
+  });
+
+  it("stops offering a hose once the anchor's outlets are all used", () => {
+    const full: Graph = {
+      nodes: [{id: "gatedY-0", type: "gatedY", position: {x: 0, y: 0}, data: {}, selected: true}],
+      edges: [
+        {id: "hose64-1", type: "hose64", source: "gatedY-0", sourceHandle: "outlet-1", target: "openEnd-1", targetHandle: null},
+        {id: "hose64-2", type: "hose64", source: "gatedY-0", sourceHandle: "outlet-2", target: "openEnd-2", targetHandle: null},
+      ],
+    };
+
+    expect(canAddHose(full)).toBe(false);
+  });
+
+  it("does not offer a hose from a branch, which has no outlet", () => {
+    const hydrant = addAppliance(emptyGraph, "hydrant", 0)!.graph;
+    const withBranch = selectNode(addAppliance(hydrant, "branch", 1)!.graph, "branch-1");
+
+    expect(canAddHose(withBranch)).toBe(false);
+  });
+
+  it("offers a hose from a selected open end", () => {
+    expect(canAddHose(selectNode(layFirstHose(), "openEnd-1"))).toBe(true);
+  });
+
+  it("offers a hose for any hose upstream of an appliance in a relay run", () => {
+    expect(canAddHose(relayLay("hose64-1"))).toBe(true);
+    expect(canAddHose(relayLay("hose64-2"))).toBe(true);
+    expect(canAddHose(relayLay("hose64-3"))).toBe(true);
+  });
+
+  it("offers a hose when a hose ending at an appliance is selected", () => {
+    const graph: Graph = {
+      nodes: [
+        {id: "pump-0", type: "pump", position: {x: 0, y: 0}, data: {}},
+        {id: "branch-1", type: "branch", position: {x: 0, y: 120}, data: {}},
+      ],
+      edges: [
+        {id: "hose64-1", type: "hose64", source: "pump-0", sourceHandle: "outlet-1", target: "branch-1", targetHandle: null},
+      ],
+    };
+
+    expect(canAddHose(selectEdge(graph, "hose64-1"))).toBe(true);
   });
 });
