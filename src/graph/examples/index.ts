@@ -24,4 +24,16 @@ const examples: Example[] = [
   {id: 'hydrantSupply', label: 'Sourcing water', summary: 'From a hydrant', graph: hydrantSupply},
 ];
 
+export const defaultExampleId = 'hydrantSupply';
+
+export function findExample(id: string | null | undefined): Example | undefined {
+  return examples.find((example) => example.id === id);
+}
+
+// Deep links carry just the example id in the fragment (#oneLine3), so they
+// resolve the same under GitHub Pages' base path and the local dev server.
+export function exampleFromHash(hash: string): Example | undefined {
+  return findExample(hash.replace(/^#/, ''));
+}
+
 export default examples;

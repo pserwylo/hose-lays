@@ -12,7 +12,7 @@ import {solve, toReadings} from "./graph/solver.ts";
 import {hasAutoPump, stepRuntimes, toThrottles, type PumpRuntimes} from "./graph/autoThrottle.ts";
 import {ruleOfThumbFor} from "./graph/ruleOfThumb.ts";
 import {commit, createHistory, redo, undo} from "./graph/history.ts";
-import examples, {type Example} from "./graph/examples";
+import {defaultExampleId, exampleFromHash, findExample, type Example} from "./graph/examples";
 import AddMenu from "./components/AddMenu.tsx";
 import HistoryControls from "./components/HistoryControls.tsx";
 import DeleteButton from "./components/DeleteButton.tsx";
@@ -22,7 +22,7 @@ import MenuDrawer from "./components/MenuDrawer.tsx";
 import InfoPanel from "./components/InfoPanel.tsx";
 // import { useHoseForceLayout } from "./graph/springLayout.tsx";
 
-const initialExample = examples.find((example) => example.id === 'hydrantSupply')!;
+const initialExample = exampleFromHash(window.location.hash) ?? findExample(defaultExampleId)!;
 
 type AddOperation = (graph: Graph, type: string, index: number) => GraphUpdate | null;
 
@@ -32,6 +32,7 @@ export default function App() {
   const [showDerived, setShowDerived] = useState(true);
   const [addMenuExpanded, setAddMenuExpanded] = useState(false);
   const nextNodeId = useRef(0);
+  const appliedExampleId = useRef(initialExample.id);
   const { setCenter, getViewport, fitView } = useReactFlow();
 
   const graph = history.present;
@@ -45,14 +46,38 @@ export default function App() {
   const handleUndo = useCallback(() => setHistory(undo), []);
   const handleRedo = useCallback(() => setHistory(redo), []);
   const pendingFitView = useRef(false);
-  const newHoseLay = useCallback(
+  const applyExample = useCallback(
     (example: Example) => {
+      appliedExampleId.current = example.id;
       pendingFitView.current = true;
       updateGraph(() => example.graph, true);
       setAddMenuExpanded(example.id === 'empty');
     },
     [updateGraph]
   );
+
+  // Picking an example from the menu writes its id to the fragment so the lay
+  // can be linked to. The matching hashchange is ignored because the id is
+  // already applied.
+  const newHoseLay = useCallback(
+    (example: Example) => {
+      applyExample(example);
+      window.location.hash = example.id;
+    },
+    [applyExample]
+  );
+
+  // Following a deep link (or the browser back/forward buttons) loads whichever
+  // example the fragment names; unknown fragments are ignored.
+  useEffect(() => {
+    const handleHashChange = () => {
+      const example = exampleFromHash(window.location.hash);
+      if (!example || example.id === appliedExampleId.current) return;
+      applyExample(example);
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, [applyExample]);
 
   // Replacing the graph swaps in nodes the flow hasn't measured yet, so fit on
   // the next frame when their dimensions are available.
